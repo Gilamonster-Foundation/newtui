@@ -251,17 +251,16 @@ fn tones_separate_the_step_in_hand_from_the_rest() {
 #[test]
 fn host_text_outside_the_alphabet_is_replaced_and_counted() {
     let steps = [
-        ChecklistStep::new(StepState::Active, "caf\u{e9} \u{2192} done\nand more")
-            .detail("verify", "echo \u{2713}"),
+        // CJK and an emoji take two columns each, so they stay outside the
+        // alphabet however far its single-column table reaches.
+        ChecklistStep::new(StepState::Active, "\u{65e5}\u{672c} done\nand more")
+            .detail("verify", "echo \u{1f98e}"),
     ];
     // A newline flows as a space in wrapped text; a tab in a title cannot.
     let output = checklist("the\tplan", &steps, 40, 3);
     assert!(output.lines[0].text().starts_with("the?plan"));
     output.validate(40, 3).unwrap();
-    assert_eq!(
-        output.lines[1].text().trim_end(),
-        "> 1. caf? ? done and more"
-    );
+    assert_eq!(output.lines[1].text().trim_end(), "> 1. ?? done and more");
     assert!(output.notices.iter().any(|notice| matches!(
         notice.kind,
         WidgetNoticeKind::GlyphReplacements { count: 4 }
