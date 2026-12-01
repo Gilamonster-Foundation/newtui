@@ -488,6 +488,7 @@ impl WidgetDemo {
                 WidgetKind::Sparkline => 8,
                 WidgetKind::ButterflyHistory => 24,
                 WidgetKind::CoreGrid => 12,
+                WidgetKind::Checklist => 16,
                 _ => 1,
             };
             self.kind
@@ -564,6 +565,7 @@ pub(crate) fn assert_recorded_demos_render_content() {
         "gauge",
         "bar",
         "core_grid",
+        "checklist",
         "diff",
         "bsp",
         "linked_panes",
