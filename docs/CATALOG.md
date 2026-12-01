@@ -258,11 +258,36 @@ runs carrying semantic tones. Widths are display columns. Labels and values
 that do not fit are clipped, including at widths narrower than the label; zero
 width or height returns the corresponding empty rectangle.
 
+### The glyph alphabet
+
 Labels and caller-formatted values use the same deliberately closed glyph
 alphabet as chart data. Any character outside it is replaced with `?`: this is
 lossy, but visible in production and still exactly one display column. Hosts
 that need the original spelling retain it in their own data; widgets never
 silently drop or mismeasure it.
+
+A widget counts one column per codepoint, so the alphabet is the codepoints
+that take exactly one: ASCII; Latin, Greek and Cyrillic letters; dashes,
+quotation marks, bullets and the ellipsis; superscripts, currency signs and
+letterlike symbols; arrows; mathematical and technical symbols; box drawing,
+block elements and geometric shapes; ballot boxes and check marks; and
+braille. Text that takes two columns or none stays outside: CJK, emoji,
+combining marks, tabs and other controls. An accented letter is in the
+alphabet as one codepoint (`é`, U+00E9) and not as a letter followed by a
+combining mark.
+
+```rust
+use newtui::declared_glyph_or_replacement as glyph;
+
+let shown: String = "café — 5 ≤ 7 → ✓ 日本 🦎".chars().map(glyph).collect();
+assert_eq!(shown, "café — 5 ≤ 7 → ✓ ?? ?");
+```
+
+The table is `SINGLE_COLUMN` in `src/widget/output.rs`. The core has no
+runtime dependency, so the table is written by hand, and `tests/alphabet.rs`
+checks every codepoint in it against the `unicode-width` crate. A terminal
+set to draw East Asian Ambiguous characters two columns wide misaligns many
+of them, as it always did `·` and the block glyphs.
 
 <!-- widget: sparkline -->
 ## `sparkline`

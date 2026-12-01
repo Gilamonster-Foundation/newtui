@@ -12,8 +12,9 @@ fn payload(line: &DiffLine) -> &str {
 }
 
 fn projected_scalar(glyph: char) -> char {
-    // Independent statement of the closed widget alphabet.
-    if glyph == ' ' || glyph.is_ascii_graphic() || matches!(glyph, '░' | '▒' | '█' | '·') {
+    // Independent statement of the widget alphabet, as far as this fixture
+    // reaches: its one declared glyph beyond ASCII is the box-drawing bar.
+    if glyph == ' ' || glyph.is_ascii_graphic() || glyph == '│' {
         glyph
     } else {
         '?'
