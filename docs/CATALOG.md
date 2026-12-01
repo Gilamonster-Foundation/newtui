@@ -70,6 +70,67 @@ rejected NaN edit. The host composes existing widget fixtures inside the returne
 rectangles and shows complete geometry status outside tiny previews. No Python
 layout binding is claimed by this Rust primitive.
 
+<!-- component: fold_list -->
+## `fold_list` — frames that unfold inside a window
+
+<!-- demo: fold_list = fold_list -->
+Demo: [tape](../demos/fold_list.tape) · [GIF](../demos/fold_list.gif) · [animated PNG](../demos/fold_list.png)
+
+The host supplies a body row count per item and three row budgets: the list's
+height, an unfolded frame's window, and a folded frame's preview. The component
+owns selection, folds, each window's offset and the list's own scroll position.
+No title or body text enters it. `layout()` names every visible row in drawing
+order, with a scrollbar cell beside each row of a window that does not show its
+whole body, so unfolding long output never pushes the rest of the list away.
+
+```rust
+use newtui::components::fold_list::{BarCell, FoldLimits, FoldList, FoldRow, FoldState};
+use newtui::{Component, Key};
+
+let limits = FoldLimits { height: 12, window: 5, preview: 2 };
+let mut list = FoldList::new([40, 3], limits);
+assert_eq!(list.window(0), Some(0..2)); // Folded: a two-row preview.
+list.handle(Key::Char(' '));
+assert_eq!(list.state(0), Some(FoldState::Expanded));
+assert_eq!(list.window(0), Some(0..5)); // Unfolded: five of forty rows.
+list.handle(Key::Down); // Scrolls the window; the selection stays.
+assert_eq!((list.selected(), list.window(0)), (Some(0), Some(1..6)));
+assert_eq!(
+    list.layout()[1],
+    FoldRow::Body { item: 0, line: 1, bar: BarCell::Track }
+);
+list.handle(Key::Tab); // The way past a long frame.
+assert_eq!(list.selected(), Some(1));
+```
+
+Up/Down, PageUp/PageDown, Home and End scroll an unfolded frame's window and
+move to the neighbouring item once the window is at that end. Tab/BackTab move
+between items without scrolling. Space or Enter folds and unfolds; Right
+unfolds and Left folds. Esc cancels without a host effect. An item whose body
+fits the preview is `Plain`: it shows every row and has nothing to fold.
+
+A thumb touches an end of a track of three or more rows only when the content
+is at that end. `scrollbar()` gives the same thumb for the whole list. Both
+come from the public `thumb(total, window, offset)`.
+
+`push_live` adds output that is still arriving and `set_rows` reports its
+growth. A folded live item previews its newest rows under the hint; an unfolded
+one follows its tail until the reader scrolls away, and then keeps their place.
+`finish` ends the following; `set_rows` still re-counts a finished body, for a
+host that wraps at a new width. `select`, `toggle` and `scroll` take an item index for
+pointer hosts: a press on viewport row `n` belongs to the item in `layout()[n]`.
+
+Launch `just catalog --item fold_list --width 88`. Enter focuses the preview;
+`a` appends a row to the running command and `d` ends it, both as host actions.
+The host draws `>` on the selected header, `+` folded and `-` unfolded. The
+inner bar is the selected frame's window and the outer bar is the list. The
+named demo uses the same component and fixture, with Left/Right for width, `f`
+for fixtures and `r` for reset.
+
+A one-row viewport shows headers only, and a zero-height one names no row.
+Wrapping, wide characters, search, and opening a body in a separate pager are
+host surfaces. No Python binding is claimed for this component.
+
 <!-- component: linked_panes -->
 ## `linked_panes` — cursor-driven correspondence
 

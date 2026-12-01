@@ -7,8 +7,8 @@ use std::time::Instant;
 #[path = "support/fixtures.rs"]
 mod fixtures;
 use fixtures::{
-    notice_text, settings_seed, BspPreview, DemoStream, DiffPreview, Kind as WidgetKind,
-    LinkedPreview, Scenario, TickClock,
+    notice_text, settings_seed, BspPreview, DemoStream, DiffPreview, FoldPreview,
+    Kind as WidgetKind, LinkedPreview, Scenario, TickClock,
 };
 use newtui::components::settings_panel::SettingsPanel;
 use newtui::{ratatui_lines, Component, Flow, Key, Tone, View, WidgetOutput};
@@ -209,6 +209,7 @@ struct WidgetDemo {
     diff: DiffPreview,
     bsp: BspPreview,
     linked: LinkedPreview,
+    fold: FoldPreview,
     stream: DemoStream,
     notice_index: usize,
 }
@@ -223,6 +224,7 @@ impl WidgetDemo {
             diff: DiffPreview::default(),
             bsp: BspPreview::default(),
             linked: LinkedPreview::default(),
+            fold: FoldPreview::default(),
             stream: DemoStream::default(),
             notice_index: 0,
         }
@@ -258,7 +260,7 @@ impl WidgetDemo {
         }
         if matches!(
             self.kind,
-            WidgetKind::Diff | WidgetKind::Bsp | WidgetKind::LinkedPanes
+            WidgetKind::Diff | WidgetKind::Bsp | WidgetKind::LinkedPanes | WidgetKind::FoldList
         ) {
             match event.code {
                 KeyCode::Left | KeyCode::Right
@@ -279,12 +281,14 @@ impl WidgetDemo {
                     self.diff = DiffPreview::default();
                     self.bsp = BspPreview::default();
                     self.linked = LinkedPreview::new(self.scenario);
+                    self.fold = FoldPreview::new(self.scenario);
                     self.notice_index = 0;
                 }
                 KeyCode::Char('r') | KeyCode::F(4) => {
                     self.diff = DiffPreview::default();
                     self.bsp = BspPreview::default();
                     self.linked = LinkedPreview::new(self.scenario);
+                    self.fold = FoldPreview::new(self.scenario);
                     self.notice_index = 0;
                     self.at = 0;
                 }
@@ -298,6 +302,8 @@ impl WidgetDemo {
                             self.bsp.handle(key);
                         } else if self.kind == WidgetKind::LinkedPanes {
                             self.linked.handle(key);
+                        } else if self.kind == WidgetKind::FoldList {
+                            self.fold.handle(key);
                         } else {
                             self.diff.handle(key);
                         }
@@ -308,7 +314,8 @@ impl WidgetDemo {
         match event.code {
             KeyCode::Left => self.at = self.at.saturating_add(1).min(self.widths.len() - 1),
             KeyCode::Right => self.at = self.at.saturating_sub(1),
-            KeyCode::Esc if self.kind == WidgetKind::LinkedPanes => {}
+            KeyCode::Esc if matches!(self.kind, WidgetKind::LinkedPanes | WidgetKind::FoldList) => {
+            }
             KeyCode::Char('q') | KeyCode::Esc => return true,
             _ => {}
         }
@@ -326,6 +333,13 @@ impl WidgetDemo {
         let mut output = self.output(width);
         let chart_height = u16::try_from(output.lines.len()).unwrap_or(u16::MAX);
         let chart_area = self.chart_area(frame.area(), width, chart_height);
+        if self.kind == WidgetKind::FoldList {
+            let inner = self.chart_block().inner(chart_area);
+            self.fold.resize(inner.height);
+            output = self
+                .fold
+                .output(usize::from(inner.width), usize::from(inner.height));
+        }
         if self.kind == WidgetKind::LinkedPanes {
             let inner = self.chart_block().inner(chart_area);
             self.linked.resize(inner.width, inner.height);
@@ -363,6 +377,12 @@ impl WidgetDemo {
                     self.linked.mode_name(),
                     self.scenario.name()
                 ))
+            } else if self.kind == WidgetKind::FoldList {
+                Line::from(format!(
+                    "{} / {} · {width} columns",
+                    self.fold.state_name(),
+                    self.scenario.name()
+                ))
             } else if self.kind.supports_stream() {
                 Line::from(vec![
                     Span::styled(
@@ -393,12 +413,14 @@ impl WidgetDemo {
         frame.render_widget(Paragraph::new(lines).block(self.chart_block()), chart_area);
         if matches!(
             self.kind,
-            WidgetKind::Diff | WidgetKind::Bsp | WidgetKind::LinkedPanes
+            WidgetKind::Diff | WidgetKind::Bsp | WidgetKind::LinkedPanes | WidgetKind::FoldList
         ) || self.kind.supports_stream()
         {
             frame.render_widget(
                 Paragraph::new(if self.kind == WidgetKind::LinkedPanes {
                     self.linked.status()
+                } else if self.kind == WidgetKind::FoldList {
+                    self.fold.status()
                 } else if self.kind == WidgetKind::Bsp {
                     format!(
                         "{}\n{}",
@@ -424,6 +446,8 @@ impl WidgetDemo {
                 "Tab divider · ↑↓ ratio · s shrink/restore · Space pause · . step\n←→ size · f fixture · r reset · x reject NaN · q quit"
             } else if self.kind == WidgetKind::LinkedPanes {
                 "↑↓/Pg/Home/End cursor · Tab focus · l mode · Esc cancel\n> cursor · = mapped row · @ window top · ←→ size · f fixture · r reset · q quit"
+            } else if self.kind == WidgetKind::FoldList {
+                "↑↓/Pg/Home/End scroll, then move · Tab item · Space fold · Esc cancel\n> selected · + folded · - unfolded · a live row · d done · ←→ size · f fixture · r reset · q quit"
             } else if self.kind.supports_stream() {
                 "Space pause/resume · . single step · r reset · f fixture\n←→ size · q quit"
             } else {
@@ -454,6 +478,8 @@ impl WidgetDemo {
             compact
         } else if self.kind == WidgetKind::LinkedPanes {
             self.linked.output(width, 16)
+        } else if self.kind == WidgetKind::FoldList {
+            self.fold.output(width, 16)
         } else if self.kind == WidgetKind::Bsp {
             self.bsp
                 .output_with_stream(self.scenario, width, 16, Some(&self.stream))
@@ -478,7 +504,7 @@ impl WidgetDemo {
     fn layout(&self, area: Rect, chart_height: u16) -> [Rect; 4] {
         let is_rich = matches!(
             self.kind,
-            WidgetKind::Diff | WidgetKind::Bsp | WidgetKind::LinkedPanes
+            WidgetKind::Diff | WidgetKind::Bsp | WidgetKind::LinkedPanes | WidgetKind::FoldList
         ) || self.kind.supports_stream();
         let host = centered(
             area,

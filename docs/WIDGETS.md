@@ -5,6 +5,7 @@ collected into a reusable Rust library.
 
 **Available in newtui:** the settings panel; sparkline, butterfly, butterfly history,
 heat meter, gauge, bar, core grid and diff display; linked pane navigation;
+folding output frames;
 ratio BSP panel geometry; the optional
 ratatui adapter; Python bindings; and the
 [component API](../src/component.rs), [view data](../src/view.rs) and
@@ -70,6 +71,22 @@ The [recorded demo](../demos/linked_panes.gif) uses the actual component and
 host-owned source; the [capture inputs](widgets/generated/LINKED-PANES-CAPTURES.md)
 make the screenshots reproducible. Diff-specific review and document browser
 composition remain later slices.
+
+## Folding output
+
+The [fold list](CATALOG.md#fold_list--frames-that-unfold-inside-a-window)
+unfolds long output in place. An unfolded frame shows a bounded window with
+its own scrollbar, and the list keeps the selected frame inside the viewport,
+so nothing is pushed off screen. Live output follows its tail until you scroll
+away.
+
+![Tool output frames folding and scrolling inside their windows](../demos/fold_list.gif)
+
+Launch `just catalog --item fold_list --width 88`. Enter focuses the preview,
+Space folds and unfolds, arrows and page keys scroll the window and then move
+on, and Tab jumps between frames. The recording uses the actual component and
+host-owned text; its [capture inputs](../demos/captures/fold_list.md) make it
+reproducible.
 
 ## Featured: heat graphs and meters
 

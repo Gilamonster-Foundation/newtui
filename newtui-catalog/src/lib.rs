@@ -6,8 +6,8 @@ pub mod options;
 mod palette;
 
 use fixtures::{
-    notice_text, settings_seed, BspPreview, DemoStream, DiffPreview, Entry, Kind, LinkedPreview,
-    Scenario, ENTRIES,
+    notice_text, settings_seed, BspPreview, DemoStream, DiffPreview, Entry, FoldPreview, Kind,
+    LinkedPreview, Scenario, ENTRIES,
 };
 use newtui::{
     components::settings_panel::SettingsPanel, ratatui_lines, Component, Flow, Key, WidgetOutput,
@@ -35,6 +35,7 @@ pub struct Catalog {
     diff: DiffPreview,
     bsp: BspPreview,
     linked: LinkedPreview,
+    fold: FoldPreview,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -64,6 +65,7 @@ impl Catalog {
             diff: options.diff,
             bsp: options.bsp,
             linked: LinkedPreview::new(options.scenario),
+            fold: FoldPreview::new(options.scenario),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -96,6 +98,7 @@ impl Catalog {
         self.diff = DiffPreview::default();
         self.bsp = BspPreview::default();
         self.linked = LinkedPreview::new(self.scenario);
+        self.fold = FoldPreview::new(self.scenario);
         self.stream.reset();
         self.notice_index = 0;
     }
@@ -301,6 +304,16 @@ impl Catalog {
                 }
             } else if self
                 .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::FoldList)
+            {
+                // Left and Right fold here, so the preview width stays put.
+                if let Some(key) = map_key(event) {
+                    if self.fold.handle(key) == Flow::Close(false) {
+                        self.focused = false;
+                    }
+                }
+            } else if self
+                .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::LinkedPanes)
             {
                 if event.modifiers.contains(KeyModifiers::ALT) {
@@ -366,6 +379,13 @@ impl Catalog {
             let area = self.preview_content_rect(frame.area()).unwrap_or_default();
             self.linked.resize(area.width, area.height);
         }
+        if self
+            .selected_entry()
+            .is_some_and(|entry| entry.kind == Kind::FoldList)
+        {
+            let area = self.preview_content_rect(frame.area()).unwrap_or_default();
+            self.fold.resize(area.height);
+        }
         let palette = Palette::for_theme(self.theme);
         frame.render_widget(
             Block::default().style(Style::default().bg(palette.background).fg(palette.text)),
@@ -421,6 +441,12 @@ impl Catalog {
                 .is_some_and(|entry| entry.kind == Kind::Bsp)
         {
             "BSP Tab divider · ↑↓ ratio · ←→ size\ns shrink/restore · Space pause · . step · n data/geometry\nF1 catalog · F2 fixture · F3 theme · Ctrl-C quit"
+        } else if self.focused
+            && self
+                .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::FoldList)
+        {
+            "FOLD ↑↓/Pg/Home/End scroll, then move · Tab item\nSpace/Enter fold · ←→ unfold/fold · a live row · d done\nEsc cancel · F1 catalog · F2 fixture · F4 reset · Ctrl-C quit"
         } else if self.focused
             && self
                 .selected_entry()
@@ -516,7 +542,7 @@ impl Catalog {
                     Line::from(entry.name),
                     Line::styled(
                         match entry.kind {
-                            Kind::Settings | Kind::LinkedPanes => "  INTERACTIVE",
+                            Kind::Settings | Kind::LinkedPanes | Kind::FoldList => "  INTERACTIVE",
                             Kind::Bsp => "  LAYOUT PRIMITIVE",
                             _ => "  DISPLAY WIDGET",
                         },
@@ -574,6 +600,8 @@ impl Catalog {
                             format!("{} / {}  ", entry.id, self.bsp.size_name())
                         } else if entry.kind == Kind::LinkedPanes {
                             format!("{} / {}  ", entry.id, self.linked.mode_name())
+                        } else if entry.kind == Kind::FoldList {
+                            format!("{} / {}  ", entry.id, self.fold.state_name())
                         } else {
                             format!("{}  ", entry.id)
                         },
@@ -603,6 +631,8 @@ impl Catalog {
             let output = self.widget_output(entry, content);
             notice = if entry.kind == Kind::LinkedPanes {
                 Some(self.linked.status())
+            } else if entry.kind == Kind::FoldList {
+                Some(self.fold.status())
             } else if self.animated
                 && entry.kind.supports_stream()
                 && (entry.kind != Kind::Bsp || self.notice_index.is_multiple_of(2))
@@ -814,6 +844,9 @@ impl Catalog {
         } else if entry.kind == Kind::LinkedPanes {
             self.linked
                 .output(usize::from(content.width), usize::from(content.height))
+        } else if entry.kind == Kind::FoldList {
+            self.fold
+                .output(usize::from(content.width), usize::from(content.height))
         } else if entry.kind == Kind::Bsp {
             self.bsp.output_with_stream(
                 self.scenario,
@@ -986,6 +1019,100 @@ mod tests {
         );
         assert_eq!(catalog.linked.source(PaneSide::First), source);
         assert!(!format!("{:?}", component.view()).contains("draw_plain"));
+    }
+
+    #[test]
+    fn fold_host_draws_component_rows_inside_bounded_windows_and_cancels() {
+        use newtui::components::fold_list::FoldState;
+        for scenario in Scenario::ALL {
+            let mut catalog = Catalog::new(Options {
+                item: Kind::FoldList,
+                scenario,
+                width: 88,
+                ..Options::default()
+            });
+            render(&mut catalog, 120, 28);
+            press(&mut catalog, KeyCode::Enter);
+            press(&mut catalog, KeyCode::Char(' '));
+            press(&mut catalog, KeyCode::Down);
+            let buffer = render(&mut catalog, 120, 28);
+            let area = catalog.preview_content_rect(buffer.area).unwrap();
+            let component = catalog.fold.component();
+            assert_eq!(component.limits().height, usize::from(area.height));
+            assert!(component.layout().len() <= usize::from(area.height));
+            let output = catalog
+                .fold
+                .output(usize::from(area.width), usize::from(area.height));
+            for (row, expected) in output.lines.iter().enumerate() {
+                let actual: String = (area.x..area.right())
+                    .map(|x| buffer[(x, area.y + u16::try_from(row).unwrap())].symbol())
+                    .collect();
+                assert_eq!(actual, expected.text(), "{scenario:?}/{row}");
+            }
+            for line in catalog.fold.status().lines() {
+                assert!(text(&buffer).contains(line), "{scenario:?}: {line}");
+            }
+        }
+
+        let mut catalog = Catalog::new(Options {
+            item: Kind::FoldList,
+            width: 88,
+            ..Options::default()
+        });
+        // Tall enough that the six-row window, not the viewport, is the bound.
+        render(&mut catalog, 140, 44);
+        press(&mut catalog, KeyCode::Enter);
+        press(&mut catalog, KeyCode::Right);
+        press(&mut catalog, KeyCode::Down);
+        let width = catalog.width;
+        assert_eq!(catalog.fold.component().window(0), Some(1..7));
+        assert_eq!(catalog.fold.body(0).len(), 41, "the host keeps every row");
+        assert!(catalog.fold.status().contains("rows 2-7 of 41"));
+        assert_eq!(catalog.fold.state_name(), "expanded");
+        press(&mut catalog, KeyCode::Left);
+        assert_eq!(
+            (catalog.fold.component().state(0), catalog.width),
+            (Some(FoldState::Collapsed), width),
+            "Left folds the frame instead of resizing the preview"
+        );
+        // Host actions: the running command prints a row, then ends.
+        press(&mut catalog, KeyCode::Char('a'));
+        assert_eq!(catalog.fold.component().rows(3), Some(15));
+        assert_eq!(catalog.fold.body(3).len(), 15);
+        press(&mut catalog, KeyCode::Char('d'));
+        press(&mut catalog, KeyCode::Char('a'));
+        assert_eq!(catalog.fold.component().rows(3), Some(15));
+        assert!(catalog.fold.status().contains("all output finished"));
+        let before = catalog.fold.component().clone();
+        press(&mut catalog, KeyCode::Esc);
+        assert!(!catalog.focused);
+        assert!(catalog.fold.status().contains("Esc cancelled"));
+        press(&mut catalog, KeyCode::Enter);
+        press(&mut catalog, KeyCode::Down);
+        assert_eq!(
+            catalog.fold.component(),
+            &before,
+            "a cancelled host is inert"
+        );
+
+        for (scenario, state, status) in [
+            (Scenario::Empty, "empty", "No retained output"),
+            (Scenario::Error, "plain", "no rows"),
+        ] {
+            let mut catalog = Catalog::new(Options {
+                item: Kind::FoldList,
+                scenario,
+                width: 88,
+                ..Options::default()
+            });
+            let buffer = render(&mut catalog, 120, 28);
+            assert_eq!(catalog.fold.state_name(), state);
+            assert!(catalog.fold.status().contains(status));
+            assert_eq!(
+                text(&buffer).contains("(no retained output)"),
+                scenario == Scenario::Empty
+            );
+        }
     }
 
     #[test]
