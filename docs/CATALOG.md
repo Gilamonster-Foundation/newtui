@@ -384,6 +384,60 @@ let grid = newtui::core_grid(&cores, 16, 4);
 assert!(grid.validate(16, 4).is_ok());
 ```
 
+<!-- widget: checklist -->
+## `checklist`
+
+<!-- demo: checklist = checklist -->
+Demo: [tape](../demos/checklist.tape) · [GIF](../demos/checklist.gif) · [animated PNG](../demos/checklist.png)
+
+A plan's steps under a one-row progress header. The host supplies a title,
+the steps in order with a state each, and any labelled lines under a step,
+such as the command that checks it. The widget numbers the steps, wraps each
+one at spaces under its own text, and never truncates: a word longer than a
+row is split. Other whitespace reads as a space.
+
+```rust
+use newtui::{checklist, checklist_height, ChecklistStep, StepState};
+
+let steps = [
+    ChecklistStep::new(StepState::Done, "Read the help module"),
+    ChecklistStep::new(StepState::Active, "Roll up the long command list into one line")
+        .detail("verify", "cargo test help"),
+    ChecklistStep::new(StepState::Todo, "Open the pull request"),
+];
+let height = checklist_height(&steps, 32);
+let plan = checklist("plan", &steps, 32, height);
+assert!(plan.validate(32, height).is_ok());
+let rows: Vec<String> = plan.lines.iter().map(|line| line.text()).collect();
+assert_eq!(rows[0].trim_end(), "plan  \u{2588}\u{2592}\u{b7}  1/3");
+assert_eq!(rows[2].trim_end(), "> 2. Roll up the long command");
+assert_eq!(rows[3].trim_end(), "     list into one line");
+assert_eq!(rows[4].trim_end(), "     verify cargo test help");
+```
+
+`x` marks a finished step, `>` the one in hand, `!` a failed one and `·` one
+not started. The header strip holds one cell per step in the same order. As
+the width shrinks the header keeps its count longest, then the strip, then
+the title.
+
+`checklist_height` is the height that shows every row at a width. A smaller
+height keeps the header and shows the rows from the step in hand on, falling
+back to the first failed step and then the first one not started; the hidden
+rows are counted in an `OmittedRows` notice. A height of one is the header
+alone: a one-line progress summary.
+
+Below sixteen columns of step text the numbers go and the marks stay
+(`compact`). Below three columns only the marks fit (`marks`), one row per
+step. Both are reported as a `LayoutFallback`. A detail's label is clipped
+when it is wider than the text column. Characters outside the widget alphabet
+become `?` and are counted in a `GlyphReplacements` notice.
+
+Launch `just catalog --item checklist --width 88 --animate`. The catalog and
+the named demo finish one step of a host-owned plan at each tick; the `error`
+fixture stops a step and shows its result, and `long` needs two columns for
+its numbers. The widget holds no state: which steps are done, what a detail
+says, and whether a finished step still shows its command are host decisions.
+
 <!-- widget: diff -->
 ## Diff
 

@@ -19,8 +19,8 @@ pub use stream::{DemoStream, TickClock};
 use newtui::components::settings_panel::{Backend, Choice, Model, Setting, SettingsSeed};
 use newtui::diff::{from_unified, ChangeSet, DiffLine};
 use newtui::{
-    bar, butterfly, core_grid, gauge, heat_meter, sparkline, ContextRun, CoreSeries, DiffData,
-    DiffGeometry, Key, SparkDirection, WidgetOutput,
+    bar, butterfly, checklist, core_grid, gauge, heat_meter, sparkline, ChecklistStep, ContextRun,
+    CoreSeries, DiffData, DiffGeometry, Key, SparkDirection, StepState, WidgetOutput,
 };
 
 /// One shipped piece in the live catalog.
@@ -43,6 +43,7 @@ pub enum Kind {
     Gauge,
     Bar,
     CoreGrid,
+    Checklist,
     Diff,
     Bsp,
     LinkedPanes,
@@ -107,6 +108,13 @@ pub const ENTRIES: &[Entry] = &[
         description: "Independent histories, held in a stable row order.",
         data: "Named series with current values, histories and maxima.",
         kind: Kind::CoreGrid,
+    },
+    Entry {
+        id: "checklist",
+        name: "Plan checklist",
+        description: "Steps that wrap under themselves. The step in hand stays in view.",
+        data: "A title, ordered steps with a state each, and labelled lines under a step.",
+        kind: Kind::Checklist,
     },
     Entry {
         id: "diff",
@@ -198,6 +206,9 @@ impl Scenario {
             (_, Kind::Bsp) => {
                 "Enter to explore. Tab divider; up/down ratio; s shrink/restore; x reject NaN."
             }
+            (Self::Empty, Kind::Checklist) => "No steps supplied; the header still counts them.",
+            (Self::Error, Kind::Checklist) => "A failed step keeps its place and shows why it stopped.",
+            (_, Kind::Checklist) => "x done, > in hand, ! failed. A short view keeps the header and the step in hand.",
             (Self::Empty, Kind::Diff) => "An empty change set. No invented source lines.",
             (Self::Error, Kind::Diff) => "A binary-only change has no textual hunks to display.",
             (Self::Long, Kind::Diff) => {
@@ -259,6 +270,7 @@ impl Kind {
             Self::HeatMeter => "disk temperature",
             Self::Gauge => "daily budget",
             Self::CoreGrid => "cpu cores",
+            Self::Checklist => "plan",
             Self::Diff => "code changes",
             Self::Bsp => "panel layout",
             Self::LinkedPanes => "linked panes",
@@ -269,6 +281,7 @@ impl Kind {
     pub fn demo_widths(self) -> &'static [usize] {
         match self {
             Self::Diff
+            | Self::Checklist
             | Self::Bsp
             | Self::LinkedPanes
             | Self::FoldList
@@ -324,6 +337,7 @@ impl Kind {
                 newtui::butterfly_history(tx, rx, maximum, width, 20)
             }
             Self::Diff => DiffPreview::default().output(scenario, width, 16),
+            Self::Checklist => self.stream_output(scenario, &DemoStream::default(), width, 16),
             Self::Bsp => BspPreview::default().output(scenario, width, 16),
             Self::LinkedPanes => {
                 let mut preview = LinkedPreview::new(scenario);
@@ -473,6 +487,7 @@ impl Kind {
                 | Self::Gauge
                 | Self::Bar
                 | Self::CoreGrid
+                | Self::Checklist
                 | Self::Bsp
         )
     }
@@ -512,6 +527,10 @@ impl Kind {
             &history[1]
         };
         match self {
+            Self::Checklist => {
+                let steps = plan_fixture(scenario, stream.tick());
+                checklist("plan", &steps, width, height)
+            }
             Self::Sparkline => sparkline(tx_history, 100.0, width, height, SparkDirection::Up),
             Self::Butterfly => butterfly(tx, rx, 100.0, "TX", "RX", width, height),
             Self::ButterflyHistory => {
@@ -565,6 +584,11 @@ impl Kind {
                     .fold(0.0_f64, f64::max)
             ),
             Self::Bsp => format!("pane samples {tx:.0}% / {rx:.0}%"),
+            Self::Checklist => {
+                let steps = plan_fixture(scenario, stream.tick());
+                let done = steps.iter().filter(|step| step.state == StepState::Done);
+                format!("{} of {} steps done", done.count(), steps.len())
+            }
             _ => format!("current {tx:.0}%"),
         };
         format!(
@@ -579,6 +603,69 @@ impl Kind {
             stream.tick()
         )
     }
+}
+
+/// A host's plan: each step and the command that checks it.
+const PLAN: &[(&str, &str)] = &[
+    (
+        "Read help.rs, slash_registry.rs and surface_ratchet.rs; confirm the dgx and nav help pages and their dispatch routes exist",
+        "",
+    ),
+    (
+        "Roll up /dgx in help_lines(): replace the 8 '/dgx <sub>' lines with one rollup line",
+        "grep -c '/dgx status\\|/dgx models\\|/dgx ps' newt-tui/src/help.rs",
+    ),
+    (
+        "Roll up /nav in help_lines(): replace the 13 '/nav <verb>' lines with one rollup line",
+        "grep -c '/nav def ' newt-tui/src/help.rs",
+    ),
+    (
+        "Confirm /help dgx and /help nav still resolve to their existing pages",
+        "cargo test -p newt-tui slash_registry_tests surface_ratchet",
+    ),
+    (
+        "Update the golden corpus to match the rolled-up help",
+        "grep -rln '/dgx ps\\|/nav def' newt-eval/ tests/",
+    ),
+    ("Run the local gate; hold the coverage floor", "just check"),
+    ("Commit and open the pull request", "git log --oneline -1"),
+];
+
+/// The plan after `tick` steps: one more is done at each tick, then it starts
+/// over. `Error` stops the fifth step, `Empty` has no steps at all, and `Long`
+/// runs the plan twice so its numbers need two columns.
+pub fn plan_fixture(scenario: Scenario, tick: usize) -> Vec<ChecklistStep<'static>> {
+    let steps = match scenario {
+        Scenario::Empty => 0,
+        Scenario::Long => PLAN.len() * 2,
+        _ => PLAN.len(),
+    };
+    let done = if scenario == Scenario::Error {
+        4
+    } else {
+        tick % (steps + 1)
+    };
+    PLAN.iter()
+        .cycle()
+        .take(steps)
+        .enumerate()
+        .map(|(index, (text, verify))| {
+            let state = match index.cmp(&done) {
+                std::cmp::Ordering::Less => StepState::Done,
+                std::cmp::Ordering::Equal if scenario == Scenario::Error => StepState::Failed,
+                std::cmp::Ordering::Equal => StepState::Active,
+                std::cmp::Ordering::Greater => StepState::Todo,
+            };
+            let mut step = ChecklistStep::new(state, text);
+            if !verify.is_empty() && state != StepState::Done {
+                step = step.detail("verify", verify);
+            }
+            if state == StepState::Failed {
+                step = step.detail("result", "stopped: the golden file still lists /dgx ps");
+            }
+            step
+        })
+        .collect()
 }
 
 /// Presentation choices belong to the demo host; the widget stays stateless.

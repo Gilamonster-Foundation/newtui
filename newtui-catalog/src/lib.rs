@@ -854,7 +854,7 @@ impl Catalog {
                 usize::from(content.height),
                 self.animated.then_some(&self.stream),
             )
-        } else if entry.kind == Kind::ButterflyHistory {
+        } else if matches!(entry.kind, Kind::ButterflyHistory | Kind::Checklist) {
             entry.kind.stream_output(
                 self.scenario,
                 &self.stream,

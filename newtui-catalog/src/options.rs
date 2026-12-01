@@ -5,7 +5,7 @@ use newtui::{DiffGeometry, Key};
 
 pub const HELP: &str = "newtui-catalog — Shawn's custom TUI widgets\n\n\
 Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]\n\n\
-  --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, diff, bsp, linked_panes, fold_list\n\
+  --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, checklist, diff, bsp, linked_panes, fold_list\n\
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
   --width      Preview content columns, 1..200 (narrow starts at 8)\n\

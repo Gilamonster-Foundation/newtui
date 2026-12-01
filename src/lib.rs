@@ -57,10 +57,11 @@ pub use view::{Row, View};
 #[cfg(feature = "ratatui")]
 pub use widget::ratatui_lines;
 pub use widget::{
-    bar, butterfly, butterfly_history, core_grid, declared_glyph_or_replacement, diff, diff_layout,
-    diff_with_sources, gauge, heat_meter, sparkline, ContextRun, CoreSeries, DiffData,
-    DiffFileError, DiffGeometry, DiffLayout, DiffLayoutRow, DiffProjection, DiffSide,
-    DiffSourceSpan, DiffTarget, NoticeVisibility, Run, SparkDirection, Tone, WidgetContentState,
+    bar, butterfly, butterfly_history, checklist, checklist_height, core_grid,
+    declared_glyph_or_replacement, diff, diff_layout, diff_with_sources, gauge, heat_meter,
+    sparkline, ChecklistStep, ContextRun, CoreSeries, DiffData, DiffFileError, DiffGeometry,
+    DiffLayout, DiffLayoutRow, DiffProjection, DiffSide, DiffSourceSpan, DiffTarget,
+    NoticeVisibility, Run, SparkDirection, StepDetail, StepState, Tone, WidgetContentState,
     WidgetLine, WidgetNotice, WidgetNoticeKind, WidgetOutput, WidgetOutputError,
 };
 

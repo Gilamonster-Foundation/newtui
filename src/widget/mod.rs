@@ -3,6 +3,7 @@
 mod bar;
 mod butterfly;
 mod butterfly_history;
+mod checklist;
 mod core_grid;
 mod diff;
 mod gauge;
@@ -14,6 +15,8 @@ mod sparkline;
 pub use bar::bar;
 pub use butterfly::butterfly;
 pub use butterfly_history::butterfly_history;
+pub use checklist::checklist;
+pub use checklist::{checklist_height, ChecklistStep, StepDetail, StepState};
 pub use core_grid::core_grid;
 pub use core_grid::CoreSeries;
 pub use diff::diff;
