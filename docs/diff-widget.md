@@ -75,9 +75,9 @@ deliberately folded rows, clipped columns, and layout fallbacks. `message()`
 formats its exact facts for a host's caption or accessible text. It contains no
 original content or filesystem capability.
 
-The glyph alphabet remains space, ASCII graphics, and `░▒█·`. Each unsupported
-codepoint becomes `?`; tabs, source CR, CJK, emoji, combining marks and unsupported
-box drawing are counted separately. The display wording `N escaped` denotes
+The glyph alphabet is the [single-column table](CATALOG.md#the-glyph-alphabet)
+every widget shares. Each codepoint outside it becomes `?`; tabs, source CR,
+CJK, emoji and combining marks are counted separately. The display wording `N escaped` denotes
 this substitution, **not** a reversible escape encoding. Counts use occurrences
 in the logical presentation before scrolling, clipping, folding or split-pane
 duplication. A shared context line counts once, although both panes display it.

@@ -371,6 +371,22 @@ const MUTATIONS: &[Mutation] = &[
         cargo_args: &[],
     },
     Mutation {
+        defect: "the widget alphabet declares an emoji that takes two columns",
+        file: "src/widget/output.rs",
+        from: "(0x2713, 0x2718),",
+        to: "(0x2705, 0x2718),",
+        expect_red: "every_declared_glyph_is_one_column",
+        cargo_args: &["--test", "alphabet"],
+    },
+    Mutation {
+        defect: "the widget alphabet declares combining marks that take no column",
+        file: "src/widget/output.rs",
+        from: "(0x0400, 0x0482),",
+        to: "(0x0400, 0x0489),",
+        expect_red: "every_declared_glyph_is_one_column",
+        cargo_args: &["--test", "alphabet"],
+    },
+    Mutation {
         defect: "sparkline keeps the oldest visible samples instead of the newest",
         file: "src/widget/sparkline.rs",
         from: "    let data: Vec<f64> = values.iter().rev().take(width).rev().copied().collect();",
