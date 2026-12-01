@@ -21,7 +21,7 @@ default.
 
 ## Status
 
-The library ships settings and linked-pane components, seven chart widgets,
+The library ships settings, linked-pane and folding-output components, seven chart widgets,
 a diff display, BSP pane geometry, the state explorer, an optional
 [ratatui adapter](docs/renderer-compatibility.md) and Python bindings. The catalog
 distinguishes these from included implementation sources and planned components.

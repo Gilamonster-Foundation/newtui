@@ -3,6 +3,9 @@
 #[path = "bsp.rs"]
 mod bsp;
 pub use bsp::BspPreview;
+#[path = "fold.rs"]
+mod fold;
+pub use fold::FoldPreview;
 #[path = "linked.rs"]
 mod linked;
 pub use linked::LinkedPreview;
@@ -43,6 +46,7 @@ pub enum Kind {
     Diff,
     Bsp,
     LinkedPanes,
+    FoldList,
 }
 
 /// The registry intentionally names only shipped library exports.
@@ -125,6 +129,13 @@ pub const ENTRIES: &[Entry] = &[
         data: "Old/new ASCII text, row counts, monotone ranges and BSP rectangles. Navigation stays in the component.",
         kind: Kind::LinkedPanes,
     },
+    Entry {
+        id: "fold_list",
+        name: "Fold list",
+        description: "Unfold long output in place. Each frame scrolls inside its own window.",
+        data: "Titles, body rows and row budgets. Folds, windows and both scrollbars stay in the component.",
+        kind: Kind::FoldList,
+    },
 ];
 
 /// Bounded, reproducible input domains; no clocks or metric collectors.
@@ -174,6 +185,9 @@ impl Scenario {
 
     pub fn note(self, kind: Kind) -> &'static str {
         match (self, kind) {
+            (Self::Empty, Kind::FoldList) => "Nothing is retained; no frame or selection is invented.",
+            (Self::Error, Kind::FoldList) => "An expired body keeps its frame and shows no row.",
+            (_, Kind::FoldList) => "> selected, + folded, - unfolded. The inner bar is a frame's window; the outer bar is the list.",
             (Self::Empty, Kind::LinkedPanes) => "Both sources are empty; neither pane invents a cursor.",
             (Self::Error, Kind::LinkedPanes) => "A crossing map is rejected by the real constructor; source remains available.",
             (_, Kind::LinkedPanes) => "> active cursor, . other cursor, = mapped row. An anchor is a boundary, never a row. @ gives the first visible row.",
@@ -248,6 +262,7 @@ impl Kind {
             Self::Diff => "code changes",
             Self::Bsp => "panel layout",
             Self::LinkedPanes => "linked panes",
+            Self::FoldList => "tool output",
         }
     }
 
@@ -256,6 +271,7 @@ impl Kind {
             Self::Diff
             | Self::Bsp
             | Self::LinkedPanes
+            | Self::FoldList
             | Self::Butterfly
             | Self::ButterflyHistory => &[88, 44, 12, 1],
             Self::Sparkline | Self::CoreGrid => &[72, 36, 12, 1],
@@ -312,6 +328,11 @@ impl Kind {
             Self::LinkedPanes => {
                 let mut preview = LinkedPreview::new(scenario);
                 preview.resize(u16::try_from(width).expect("host width fits u16"), 16);
+                preview.output(width, 16)
+            }
+            Self::FoldList => {
+                let mut preview = FoldPreview::new(scenario);
+                preview.resize(16);
                 preview.output(width, 16)
             }
             Self::Sparkline => sparkline(samples, maximum, width, 4, SparkDirection::Up),

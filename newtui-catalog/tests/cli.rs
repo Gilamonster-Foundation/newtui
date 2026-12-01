@@ -30,7 +30,8 @@ fn help_and_registry_are_available_without_a_terminal() {
             "core_grid",
             "diff",
             "bsp",
-            "linked_panes"
+            "linked_panes",
+            "fold_list"
         ]
     );
 }
