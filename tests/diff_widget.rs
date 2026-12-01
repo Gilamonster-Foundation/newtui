@@ -60,7 +60,8 @@ fn diff_escapes_survive_tiny_rectangles() {
                     .unwrap();
                 assert_eq!(
                     notice.kind,
-                    WidgetNoticeKind::GlyphReplacements { count: 6 }
+                    // Tab, CJK, emoji, combining mark and CR. The bar is declared.
+                    WidgetNoticeKind::GlyphReplacements { count: 5 }
                 );
                 if width == 0 || height == 0 {
                     assert_eq!(notice.visibility, NoticeVisibility::Hidden);

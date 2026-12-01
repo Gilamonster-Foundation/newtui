@@ -275,10 +275,48 @@ impl fmt::Display for WidgetOutputError {
 
 impl std::error::Error for WidgetOutputError {}
 
+/// The widget alphabet: inclusive codepoint ranges that each take exactly one
+/// display column.
+///
+/// A range is here because every codepoint in it is assigned, is neither a
+/// control, a format character, a combining mark nor a space other than
+/// U+0020, and is not East Asian Wide or Fullwidth. Wide text (CJK, emoji)
+/// and combining marks stay outside: a widget counts one column per
+/// codepoint, and those take two or none. East Asian Ambiguous codepoints are
+/// counted as one column, as `\u{b7}` and the block glyphs always were.
+const SINGLE_COLUMN: &[(u32, u32)] = &[
+    (0x0020, 0x007E), // ASCII
+    (0x00A1, 0x00AC), // Latin-1 punctuation and symbols, up to the soft hyphen
+    (0x00AE, 0x024F), // Latin-1 letters, Latin Extended-A and -B
+    (0x0370, 0x0377), // Greek and Coptic, around its unassigned codepoints
+    (0x037A, 0x037F),
+    (0x0384, 0x038A),
+    (0x038C, 0x038C),
+    (0x038E, 0x03A1),
+    (0x03A3, 0x03FF),
+    (0x0400, 0x0482), // Cyrillic, around its combining marks
+    (0x048A, 0x052F),
+    (0x2010, 0x2027), // dashes, quotation marks, bullets, the ellipsis
+    (0x2030, 0x205E), // per mille, primes, guillemets, further punctuation
+    (0x2070, 0x2071), // superscripts and subscripts
+    (0x2074, 0x208E),
+    (0x2090, 0x209C),
+    (0x20A0, 0x20BF), // currency signs
+    (0x2100, 0x218B), // letterlike symbols and number forms
+    (0x2190, 0x2319), // arrows, mathematical operators, technical symbols
+    (0x231C, 0x2328),
+    (0x232B, 0x23E8),
+    (0x2500, 0x25FC), // box drawing, block elements, geometric shapes
+    (0x2610, 0x2612), // ballot boxes
+    (0x2713, 0x2718), // check marks and crosses
+    (0x2800, 0x28FF), // braille patterns
+];
+
 pub(crate) fn is_declared_glyph(glyph: char) -> bool {
-    glyph == ' '
-        || glyph.is_ascii_graphic()
-        || matches!(glyph, '\u{2591}' | '\u{2592}' | '\u{2588}' | '\u{00b7}')
+    let code = u32::from(glyph);
+    SINGLE_COLUMN
+        .iter()
+        .any(|(first, last)| (*first..=*last).contains(&code))
 }
 
 /// Project one codepoint into the widget's closed, single-column vocabulary.

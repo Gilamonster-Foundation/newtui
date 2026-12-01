@@ -427,6 +427,22 @@ const MUTATIONS: &[Mutation] = &[
         cargo_args: &[],
     },
     Mutation {
+        defect: "the widget alphabet declares an emoji that takes two columns",
+        file: "src/widget/output.rs",
+        from: "(0x2713, 0x2718),",
+        to: "(0x2705, 0x2718),",
+        expect_red: "every_declared_glyph_is_one_column",
+        cargo_args: &["--test", "alphabet"],
+    },
+    Mutation {
+        defect: "the widget alphabet declares combining marks that take no column",
+        file: "src/widget/output.rs",
+        from: "(0x0400, 0x0482),",
+        to: "(0x0400, 0x0489),",
+        expect_red: "every_declared_glyph_is_one_column",
+        cargo_args: &["--test", "alphabet"],
+    },
+    Mutation {
         defect: "a word split across checklist rows loses the character after the split",
         file: "src/widget/checklist.rs",
         from: "let (take, skip) = space.map_or((room, 0), |space| (space, 1));",

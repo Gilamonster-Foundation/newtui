@@ -60,8 +60,14 @@ ratatui = { version = "0.30.2", optional = true }
 # the guard that keeps the runtime closure empty. Parsing that JSON by hand
 # would be a second parser in the one place accuracy decides whether the
 # crate's central claim is checked at all.
+#
+# `unicode-width` is the ground truth for the widget alphabet: tests/alphabet.rs
+# asks it whether every declared codepoint takes exactly one column. The table
+# in src/widget/output.rs is hand-written so the core stays a leaf, and a
+# hand-written width table with nothing checking it is a belief.
 [dev-dependencies]
 serde_json = "1"
+unicode-width = "0.2.2"
 
 # The expected-red runner builds a mutated COPY of this crate and runs a guard
 # inside it, so it shells out to cargo. `test = false` keeps it out of ordinary

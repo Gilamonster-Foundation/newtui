@@ -227,10 +227,12 @@ fn sparkline_preserves_sample_order_and_right_alignment() {
 #[test]
 fn undeclared_label_glyphs_are_visibly_replaced() {
     for output in [
-        gauge("caf\u{e9}", 5.0, 10.0, 20, 1),
-        bar("caf\u{e9}", 5.0, 10.0, "\u{b5}s", 20, 1),
-        heat_meter("caf\u{e9}", 50.0, "\u{b1}3", 20, 1),
-        butterfly(5.0, 5.0, 10.0, "caf\u{e9}", "\u{2013}rx", 20, 1),
+        // CJK, an emoji, a combining mark, a tab and a fullwidth letter: two
+        // columns or none, so none of them can be counted as one.
+        gauge("\u{65e5}\u{672c}", 5.0, 10.0, 20, 1),
+        bar("\u{65e5}\u{672c}", 5.0, 10.0, "\u{1f680}s", 20, 1),
+        heat_meter("cafe\u{301}", 50.0, "\t3", 20, 1),
+        butterfly(5.0, 5.0, 10.0, "\u{65e5}\u{672c}", "\u{ff21}rx", 20, 1),
     ] {
         let text = output.lines[0].text();
         assert!(
