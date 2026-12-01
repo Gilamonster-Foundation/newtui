@@ -4,7 +4,8 @@ Shawn's custom TUI widgets, developed in his terminal harnesses and being
 collected into a reusable Rust library.
 
 **Available in newtui:** the settings panel; sparkline, butterfly, butterfly history,
-heat meter, gauge, bar, core grid and diff display; linked pane navigation;
+heat meter, gauge, bar, core grid, plan checklist and diff display; linked pane navigation;
+folding output frames;
 ratio BSP panel geometry; the modal height policy; the optional
 ratatui adapter; Python bindings; and the
 [component API](../src/component.rs), [view data](../src/view.rs) and
@@ -75,6 +76,36 @@ The [recorded demo](../demos/linked_panes.gif) uses the actual component and
 host-owned source; the [capture inputs](widgets/generated/LINKED-PANES-CAPTURES.md)
 make the screenshots reproducible. Diff-specific review and document browser
 composition remain later slices.
+
+## Folding output
+
+The [fold list](CATALOG.md#fold_list--frames-that-unfold-inside-a-window)
+unfolds long output in place. An unfolded frame shows a bounded window with
+its own scrollbar, and the list keeps the selected frame inside the viewport,
+so nothing is pushed off screen. Live output follows its tail until you scroll
+away.
+
+![Tool output frames folding and scrolling inside their windows](../demos/fold_list.gif)
+
+Launch `just catalog --item fold_list --width 88`. Enter focuses the preview,
+Space folds and unfolds, arrows and page keys scroll the window and then move
+on, and Tab jumps between frames. The recording uses the actual component and
+host-owned text; its [capture inputs](../demos/captures/fold_list.md) make it
+reproducible.
+
+## Plans
+
+The [checklist](CATALOG.md#checklist) shows a plan as numbered steps under a
+one-row progress header. A long step wraps under its own text, the command
+that checks it sits beneath it, and a view too short for the whole plan keeps
+the header and the step in hand.
+
+![A plan's steps finishing one at a time, then a narrow view and a failed step](../demos/checklist.gif)
+
+Launch `just catalog --item checklist --width 88 --animate`. Space pauses,
+`.` finishes one step and `r` starts the plan over. The recording uses the
+actual builder and a host-owned plan; its
+[capture inputs](../demos/captures/checklist.md) make it reproducible.
 
 ## Featured: heat graphs and meters
 

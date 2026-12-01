@@ -110,6 +110,67 @@ the requested and granted heights are shown inside the modal and below it. The
 host has no pointer, so `To` is not reachable from the catalog. No Python
 binding is claimed for this Rust primitive.
 
+<!-- component: fold_list -->
+## `fold_list` — frames that unfold inside a window
+
+<!-- demo: fold_list = fold_list -->
+Demo: [tape](../demos/fold_list.tape) · [GIF](../demos/fold_list.gif) · [animated PNG](../demos/fold_list.png)
+
+The host supplies a body row count per item and three row budgets: the list's
+height, an unfolded frame's window, and a folded frame's preview. The component
+owns selection, folds, each window's offset and the list's own scroll position.
+No title or body text enters it. `layout()` names every visible row in drawing
+order, with a scrollbar cell beside each row of a window that does not show its
+whole body, so unfolding long output never pushes the rest of the list away.
+
+```rust
+use newtui::components::fold_list::{BarCell, FoldLimits, FoldList, FoldRow, FoldState};
+use newtui::{Component, Key};
+
+let limits = FoldLimits { height: 12, window: 5, preview: 2 };
+let mut list = FoldList::new([40, 3], limits);
+assert_eq!(list.window(0), Some(0..2)); // Folded: a two-row preview.
+list.handle(Key::Char(' '));
+assert_eq!(list.state(0), Some(FoldState::Expanded));
+assert_eq!(list.window(0), Some(0..5)); // Unfolded: five of forty rows.
+list.handle(Key::Down); // Scrolls the window; the selection stays.
+assert_eq!((list.selected(), list.window(0)), (Some(0), Some(1..6)));
+assert_eq!(
+    list.layout()[1],
+    FoldRow::Body { item: 0, line: 1, bar: BarCell::Track }
+);
+list.handle(Key::Tab); // The way past a long frame.
+assert_eq!(list.selected(), Some(1));
+```
+
+Up/Down, PageUp/PageDown, Home and End scroll an unfolded frame's window and
+move to the neighbouring item once the window is at that end. Tab/BackTab move
+between items without scrolling. Space or Enter folds and unfolds; Right
+unfolds and Left folds. Esc cancels without a host effect. An item whose body
+fits the preview is `Plain`: it shows every row and has nothing to fold.
+
+A thumb touches an end of a track of three or more rows only when the content
+is at that end. `scrollbar()` gives the same thumb for the whole list. Both
+come from the public `thumb(total, window, offset)`.
+
+`push_live` adds output that is still arriving and `set_rows` reports its
+growth. A folded live item previews its newest rows under the hint; an unfolded
+one follows its tail until the reader scrolls away, and then keeps their place.
+`finish` ends the following; `set_rows` still re-counts a finished body, for a
+host that wraps at a new width. `select`, `toggle` and `scroll` take an item index for
+pointer hosts: a press on viewport row `n` belongs to the item in `layout()[n]`.
+
+Launch `just catalog --item fold_list --width 88`. Enter focuses the preview;
+`a` appends a row to the running command and `d` ends it, both as host actions.
+The host draws `>` on the selected header, `+` folded and `-` unfolded. The
+inner bar is the selected frame's window and the outer bar is the list. The
+named demo uses the same component and fixture, with Left/Right for width, `f`
+for fixtures and `r` for reset.
+
+A one-row viewport shows headers only, and a zero-height one names no row.
+Wrapping, wide characters, search, and opening a body in a separate pager are
+host surfaces. No Python binding is claimed for this component.
+
 <!-- component: linked_panes -->
 ## `linked_panes` — cursor-driven correspondence
 
@@ -362,6 +423,60 @@ let cores = [newtui::CoreSeries {
 let grid = newtui::core_grid(&cores, 16, 4);
 assert!(grid.validate(16, 4).is_ok());
 ```
+
+<!-- widget: checklist -->
+## `checklist`
+
+<!-- demo: checklist = checklist -->
+Demo: [tape](../demos/checklist.tape) · [GIF](../demos/checklist.gif) · [animated PNG](../demos/checklist.png)
+
+A plan's steps under a one-row progress header. The host supplies a title,
+the steps in order with a state each, and any labelled lines under a step,
+such as the command that checks it. The widget numbers the steps, wraps each
+one at spaces under its own text, and never truncates: a word longer than a
+row is split. Other whitespace reads as a space.
+
+```rust
+use newtui::{checklist, checklist_height, ChecklistStep, StepState};
+
+let steps = [
+    ChecklistStep::new(StepState::Done, "Read the help module"),
+    ChecklistStep::new(StepState::Active, "Roll up the long command list into one line")
+        .detail("verify", "cargo test help"),
+    ChecklistStep::new(StepState::Todo, "Open the pull request"),
+];
+let height = checklist_height(&steps, 32);
+let plan = checklist("plan", &steps, 32, height);
+assert!(plan.validate(32, height).is_ok());
+let rows: Vec<String> = plan.lines.iter().map(|line| line.text()).collect();
+assert_eq!(rows[0].trim_end(), "plan  \u{2588}\u{2592}\u{b7}  1/3");
+assert_eq!(rows[2].trim_end(), "> 2. Roll up the long command");
+assert_eq!(rows[3].trim_end(), "     list into one line");
+assert_eq!(rows[4].trim_end(), "     verify cargo test help");
+```
+
+`x` marks a finished step, `>` the one in hand, `!` a failed one and `·` one
+not started. The header strip holds one cell per step in the same order. As
+the width shrinks the header keeps its count longest, then the strip, then
+the title.
+
+`checklist_height` is the height that shows every row at a width. A smaller
+height keeps the header and shows the rows from the step in hand on, falling
+back to the first failed step and then the first one not started; the hidden
+rows are counted in an `OmittedRows` notice. A height of one is the header
+alone: a one-line progress summary.
+
+Below sixteen columns of step text the numbers go and the marks stay
+(`compact`). Below three columns only the marks fit (`marks`), one row per
+step. Both are reported as a `LayoutFallback`. A detail's label is clipped
+when it is wider than the text column. Characters outside the widget alphabet
+become `?` and are counted in a `GlyphReplacements` notice.
+
+Launch `just catalog --item checklist --width 88 --animate`. The catalog and
+the named demo finish one step of a host-owned plan at each tick; the `error`
+fixture stops a step and shows its result, and `long` needs two columns for
+its numbers. The widget holds no state: which steps are done, what a detail
+says, and whether a finished step still shows its command are host decisions.
 
 <!-- widget: diff -->
 ## Diff

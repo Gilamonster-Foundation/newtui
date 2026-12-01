@@ -67,6 +67,7 @@ and the test are describing the same component:
 | `gauge` | repeated filling and draining, followed by a narrow bar and pause/single step |
 | `bar` | changing latency with current units and bar length agreeing, then a brief narrow view |
 | `core_grid` | twelve independently phased busy/cooling cores, full histories and current percentages matching each last sample |
+| `checklist` | a plan finishing one step at a time under its progress header; long steps wrapping under their own text; a short view following the step in hand; compact and marks-only widths; an empty plan, a failed step with its result, and two-digit numbering |
 | `diff` | unified, split and stat layouts; folded/expanded context; row windows; narrow fallback; empty and binary changes; long Unicode source with notices outside the preview |
 | `bsp` | live numeric widgets inside ratio geometry, then divider/ratio edits, exact shrink/restore, narrow/empty areas and rejected NaN edits |
 | `modal` | a modal docked on a 16-row screen growing and shrinking one row at a time from its granted height, zoom filling the screen and a second zoom restoring it, the MIN_ROWS floor, and a request taller than the screen clamped by the host |

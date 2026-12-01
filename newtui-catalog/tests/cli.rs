@@ -28,10 +28,12 @@ fn help_and_registry_are_available_without_a_terminal() {
             "gauge",
             "bar",
             "core_grid",
+            "checklist",
             "diff",
             "bsp",
             "modal",
-            "linked_panes"
+            "linked_panes",
+            "fold_list"
         ]
     );
 }
