@@ -22,7 +22,7 @@ pub fn add_to_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 #[pymodule]
-#[pyo3(gil_used = true)]
-fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+#[pyo3(name = "_native", gil_used = true)]
+fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     add_to_module(module)
 }
