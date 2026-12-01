@@ -9,7 +9,7 @@ default-members = ["."]
 
 [package]
 name = "newtui"
-version = "0.1.0"
+version = "0.1.1"
 # FROZEN policy for the 0.1.x line, and the reason is the same one
 # precedence-ladder states: a floor that is only true because of OUR committed
 # lock is a vacuous claim, since a downstream consumer resolves fresh. Nothing
