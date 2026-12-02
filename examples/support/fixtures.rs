@@ -226,7 +226,7 @@ impl Scenario {
             }
             (Self::Empty, Kind::Checklist) => "No steps supplied; the header still counts them.",
             (Self::Error, Kind::Checklist) => "A failed step keeps its place and shows why it stopped.",
-            (_, Kind::Checklist) => "x done, > in hand, ! failed. A short view keeps the header and the step in hand.",
+            (_, Kind::Checklist) => "✓ done, → in hand, ✗ failed. A short view keeps the header and the step in hand.",
             (Self::Empty, Kind::Diff) => "An empty change set. No invented source lines.",
             (Self::Error, Kind::Diff) => "A binary-only change has no textual hunks to display.",
             (Self::Long, Kind::Diff) => {
