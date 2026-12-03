@@ -143,9 +143,9 @@ struct Mark {
 fn mark(state: StepState) -> Mark {
     let (row, strip, tone, text) = match state {
         StepState::Todo => ('\u{b7}', '\u{b7}', Tone::Muted, Tone::Plain),
-        StepState::Active => ('>', '\u{2592}', Tone::Accent, Tone::Accent),
-        StepState::Done => ('x', '\u{2588}', Tone::Healthy, Tone::Muted),
-        StepState::Failed => ('!', '!', Tone::Critical, Tone::Critical),
+        StepState::Active => ('\u{2192}', '\u{2592}', Tone::Accent, Tone::Accent),
+        StepState::Done => ('\u{2713}', '\u{2588}', Tone::Healthy, Tone::Muted),
+        StepState::Failed => ('\u{2717}', '\u{2717}', Tone::Critical, Tone::Critical),
     };
     Mark {
         row,

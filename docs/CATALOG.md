@@ -475,12 +475,12 @@ let plan = checklist("plan", &steps, 32, height);
 assert!(plan.validate(32, height).is_ok());
 let rows: Vec<String> = plan.lines.iter().map(|line| line.text()).collect();
 assert_eq!(rows[0].trim_end(), "plan  \u{2588}\u{2592}\u{b7}  1/3");
-assert_eq!(rows[2].trim_end(), "> 2. Roll up the long command");
+assert_eq!(rows[2].trim_end(), "\u{2192} 2. Roll up the long command");
 assert_eq!(rows[3].trim_end(), "     list into one line");
 assert_eq!(rows[4].trim_end(), "     verify cargo test help");
 ```
 
-`x` marks a finished step, `>` the one in hand, `!` a failed one and `·` one
+`✓` marks a finished step, `→` the one in hand, `✗` a failed one and `·` one
 not started. The header strip holds one cell per step in the same order. As
 the width shrinks the header keeps its count longest, then the strip, then
 the title.

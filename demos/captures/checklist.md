@@ -2,7 +2,7 @@
 
 Generated from the real terminal host using the checked-in tapes below.
 
-Source revision: 331ff9988c7bdcdddb2949dff12b3a5de59a52eb
+Source revision: a0719e8ba24b444cd6b91dbd1725782bd7aa2eb9
 Recorder: vhs version 0.12.1
 Working tree: includes the reviewed changes accompanying these captures.
 

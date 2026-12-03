@@ -45,9 +45,9 @@ fn owed(steps: &[ChecklistStep<'_>], numbered: bool) -> String {
     let mut text = String::new();
     for (index, step) in steps.iter().enumerate() {
         text.push(match step.state {
-            StepState::Active => '>',
-            StepState::Done => 'x',
-            StepState::Failed => '!',
+            StepState::Active => '\u{2192}',
+            StepState::Done => '\u{2713}',
+            StepState::Failed => '\u{2717}',
             _ => '\u{b7}',
         });
         if numbered {
@@ -115,10 +115,13 @@ fn a_step_wraps_under_its_own_text() {
     let rows: Vec<String> = output.lines.iter().map(|line| line.text()).collect();
     assert_eq!(
         rows[1].trim_end(),
-        "x 1. Read help.rs and slash_registry.rs;"
+        "\u{2713} 1. Read help.rs and slash_registry.rs;"
     );
     assert_eq!(rows[2].trim_end(), "     confirm both help pages exist");
-    assert_eq!(rows[3].trim_end(), "> 2. Roll up /dgx in help_lines():");
+    assert_eq!(
+        rows[3].trim_end(),
+        "\u{2192} 2. Roll up /dgx in help_lines():"
+    );
     let verify = rows
         .iter()
         .position(|row| row.contains("verify"))
@@ -169,7 +172,7 @@ fn one_row_is_a_progress_summary() {
     let output = checklist("plan", &steps, 40, 1);
     assert_eq!(
         output.lines[0].text().trim_end(),
-        "plan  \u{2588}\u{2592}!\u{b7}\u{b7}  1/5"
+        "plan  \u{2588}\u{2592}\u{2717}\u{b7}\u{b7}  1/5"
     );
     let strip: Vec<Tone> = output.lines[0].runs[2..7]
         .iter()
@@ -189,7 +192,7 @@ fn one_row_is_a_progress_summary() {
     // The count outlasts the strip, and the strip outlasts the title.
     assert_eq!(
         checklist("plan", &steps, 10, 1).lines[0].text(),
-        "\u{2588}\u{2592}!\u{b7}\u{b7}  1/5"
+        "\u{2588}\u{2592}\u{2717}\u{b7}\u{b7}  1/5"
     );
     assert_eq!(checklist("plan", &steps, 5, 1).lines[0].text(), "1/5  ");
     assert_eq!(checklist("plan", &steps, 2, 1).lines[0].text(), "1/");
@@ -213,7 +216,10 @@ fn a_checklist_too_narrow_for_text_says_so() {
         .iter()
         .map(|line| line.text().chars().next().unwrap())
         .collect();
-    assert_eq!(column, "x>!\u{b7}\u{b7}", "one row and one mark per step");
+    assert_eq!(
+        column, "\u{2713}\u{2192}\u{2717}\u{b7}\u{b7}",
+        "one row and one mark per step"
+    );
 }
 
 #[test]
@@ -260,7 +266,10 @@ fn host_text_outside_the_alphabet_is_replaced_and_counted() {
     let output = checklist("the\tplan", &steps, 40, 3);
     assert!(output.lines[0].text().starts_with("the?plan"));
     output.validate(40, 3).unwrap();
-    assert_eq!(output.lines[1].text().trim_end(), "> 1. ?? done and more");
+    assert_eq!(
+        output.lines[1].text().trim_end(),
+        "\u{2192} 1. ?? done and more"
+    );
     assert!(output.notices.iter().any(|notice| matches!(
         notice.kind,
         WidgetNoticeKind::GlyphReplacements { count: 4 }
