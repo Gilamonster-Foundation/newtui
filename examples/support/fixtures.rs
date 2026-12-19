@@ -15,6 +15,9 @@ pub use dialer::DialerPreview;
 #[path = "compound.rs"]
 mod compound;
 pub use compound::CompoundPreview;
+#[path = "doc_tabs.rs"]
+mod doc_tabs;
+pub use doc_tabs::Documents;
 #[path = "picker.rs"]
 pub mod picker;
 pub use picker::PickerPreview;
@@ -64,6 +67,7 @@ pub enum Kind {
     Picker,
     Dialer,
     CompoundPicker,
+    DocTabs,
 }
 
 /// The registry intentionally names only shipped library exports.
@@ -188,6 +192,13 @@ pub const ENTRIES: &[Entry] = &[
         data: "An ordered field tree, named catalogs and initial choice IDs.",
         kind: Kind::CompoundPicker,
     },
+    Entry {
+        id: "doc_tabs",
+        name: "Document tabs",
+        description: "Switch documents, toggle View/Edit and confirm before discarding changes.",
+        data: "Ordered IDs, labels, modes and unsaved or stale flags. The host owns the text.",
+        kind: Kind::DocTabs,
+    },
 ];
 
 /// Bounded, reproducible input domains; no clocks or metric collectors.
@@ -239,6 +250,7 @@ impl Scenario {
         match (self, kind) {
             (_, Kind::Picker) => "Type to search. Tab changes fields. Enter applies the complete draft.",
             (_, Kind::Dialer) => "Use left and right to adjust, up and down to change rows. Enter applies both drafts.",
+            (_, Kind::DocTabs) => "Enter to explore. Ctrl-W asks before closing a dirty tab.",
             (_, Kind::CompoundPicker) => "Tab moves focus. Ctrl-G switches between Pair and Region → Zone.",
             (Self::Empty, Kind::FoldList) => "Nothing is retained; no frame or selection is invented.",
             (Self::Error, Kind::FoldList) => "An expired body keeps its frame and shows no row.",
@@ -333,6 +345,7 @@ impl Kind {
             Self::Picker => "picker",
             Self::Dialer => "dialer",
             Self::CompoundPicker => "compound picker",
+            Self::DocTabs => "document tabs",
         }
     }
 
@@ -388,6 +401,7 @@ impl Kind {
             Self::Settings => return None,
             Self::Picker => PickerPreview::new(scenario).output(width, 10),
             Self::Dialer => DialerPreview::new(scenario).output(width, 2),
+            Self::DocTabs => Documents::new(scenario).output(width, 6),
             Self::CompoundPicker => CompoundPreview::new(scenario).output(width, 10),
             Self::ButterflyHistory => {
                 let history = DemoStream::default().histories();
