@@ -54,16 +54,16 @@ pub use explore::{
 pub use key::Key;
 pub use property::{properties, Named, Observation, Property, PropertyOutcome};
 pub use view::{Row, View};
-#[cfg(feature = "ratatui")]
-pub use widget::ratatui_lines;
 pub use widget::{
     bar, butterfly, butterfly_history, checklist, checklist_height, core_grid,
-    declared_glyph_or_replacement, diff, diff_layout, diff_with_sources, gauge, heat_meter,
-    sparkline, ChecklistStep, ContextRun, CoreSeries, DiffData, DiffFileError, DiffGeometry,
-    DiffLayout, DiffLayoutRow, DiffProjection, DiffSide, DiffSourceSpan, DiffTarget,
+    declared_glyph_or_replacement, diff, diff_layout, diff_with_sources, doc_strip, gauge,
+    heat_meter, sparkline, ChecklistStep, ContextRun, CoreSeries, DiffData, DiffFileError,
+    DiffGeometry, DiffLayout, DiffLayoutRow, DiffProjection, DiffSide, DiffSourceSpan, DiffTarget,
     NoticeVisibility, Run, SparkDirection, StepDetail, StepState, Tone, WidgetContentState,
     WidgetLine, WidgetNotice, WidgetNoticeKind, WidgetOutput, WidgetOutputError,
 };
+#[cfg(feature = "ratatui")]
+pub use widget::{ratatui_lines, render_doc_tabs};
 
 /// The README's example is compiled and RUN, not read and believed.
 ///

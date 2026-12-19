@@ -18,7 +18,7 @@
 #   intentionally NONE`. Run them locally with `just formal`.
 
 # Format, lint, test and document — the whole gate.
-check: fmt clippy test doc leaf coverage catalog-check catalog-coverage corpus-check corpus-coverage corpus-consumers binding binding-coverage python-coverage capture-check rust-mutations no-sorry model
+check: fmt clippy test doc leaf coverage catalog-check catalog-coverage markdown-check corpus-check corpus-coverage corpus-consumers binding binding-coverage python-coverage capture-check rust-mutations no-sorry model
 
 # Verify formatting (does not modify files).
 fmt:
@@ -68,6 +68,14 @@ catalog-check:
 
 catalog-coverage:
     cargo llvm-cov -p newtui-catalog --summary-only --fail-under-lines 80
+
+# Both the body adapter and its temporary renderer port are non-default.
+markdown-check:
+    cargo clippy -p newtui-markdown -p scrybe-ratatui --all-targets -- -D warnings
+    cargo test -p newtui-markdown -p scrybe-ratatui
+    cargo test -p newtui-markdown --example doc_tabs
+    RUSTDOCFLAGS="-D warnings" cargo doc -p newtui-markdown -p scrybe-ratatui --no-deps
+    cargo llvm-cov -p newtui-markdown -p scrybe-ratatui --summary-only --fail-under-lines 80
 
 # Portable evidence and native consumers are optional products, explicitly gated.
 corpus-check:

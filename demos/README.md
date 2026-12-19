@@ -52,6 +52,25 @@ The tapes pin the fixture, palette, font, pixel viewport and key sequence, and
 disable cursor blinking. Inspect every generated frame before replacing a
 documentation image; an empty border is not evidence that a widget rendered.
 
+## Try document tabs
+
+```sh
+cargo run -p newtui-markdown --example doc_tabs
+```
+
+[Watch the recording](doc_tabs.gif) or run `just demo doc_tabs` to record it.
+All documents live in memory. The demo starts with two runbooks.
+In View, type `/view notes.md` and press Enter to open a third document.
+Use Tab or Shift-Tab to switch and Ctrl+E to edit. Ctrl+S saves to the
+demo workspace. Ctrl+R simulates an external change. Try it once on a
+clean tab and again after editing. A stale save asks before overwriting.
+Ctrl+W closes a tab. For unsaved work, Escape keeps it and Enter discards.
+Escape exits once all changes have been saved or discarded.
+
+`just catalog --item doc_tabs` and `cargo run --example demo --features ratatui -- doc_tabs`
+exercise the core metadata fixture. The recording uses the separate Markdown
+example so the default crate can stay dependency-free.
+
 ## Try the CompoundPicker
 
 ```sh
@@ -117,6 +136,7 @@ and the test are describing the same component:
 
 | Demo | Shows |
 |---|---|
+| `doc_tabs` | Runbooks, Markdown editing, clean reload, stale warnings and confirmed discard |
 | `compound_picker` | Pair selection, narrow summaries, cancellation, dependent zones and a nested dial with one final confirmation |
 | `dialer` | Two independent settings, compact positions and a simulated approval with scope preview, cancellation and explicit denial |
 | `picker` | Search Language, preview Rust, collapse and cancel, then apply both selections and a density change together |

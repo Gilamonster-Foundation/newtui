@@ -28,6 +28,8 @@ jobs:
       - run: cargo test -p newtui-py
       - run: cargo test -p newtui-catalog
       - run: cargo test -p newtui-corpus
+      - run: cargo test -p newtui-markdown -p scrybe-ratatui
+      - run: cargo test -p newtui-markdown --example doc_tabs
       # Tool-boundary failures must preserve previous captures; no recorder install needed.
       - run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
@@ -45,6 +47,7 @@ jobs:
       - run: cargo clippy -p newtui-py --all-targets -- -D warnings
       - run: cargo clippy -p newtui-catalog --all-targets -- -D warnings
       - run: cargo clippy -p newtui-corpus --all-targets -- -D warnings
+      - run: cargo clippy -p newtui-markdown -p scrybe-ratatui --all-targets -- -D warnings
 
   fmt:
     name: Format
@@ -67,6 +70,7 @@ jobs:
       - run: RUSTDOCFLAGS="-D warnings" cargo doc -p newtui-py --no-deps
       - run: RUSTDOCFLAGS="-D warnings" cargo doc -p newtui-catalog --no-deps
       - run: RUSTDOCFLAGS="-D warnings" cargo doc -p newtui-corpus --no-deps
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc -p newtui-markdown -p scrybe-ratatui --no-deps
 
   msrv:
     name: MSRV (Rust 1.88)
@@ -81,6 +85,7 @@ jobs:
       - run: cargo build -p newtui-py --all-targets --locked
       - run: cargo build -p newtui-catalog --all-targets --locked
       - run: cargo build -p newtui-corpus --all-targets --locked
+      - run: cargo build -p newtui-markdown -p scrybe-ratatui --all-targets --locked
 
   mutations:
     name: Expected-red (every guard catches a real defect)
@@ -112,6 +117,7 @@ jobs:
       - run: cargo llvm-cov -p newtui-py --summary-only --fail-under-lines 80 --ignore-filename-regex 'newtui-py/tests/'
       - run: cargo llvm-cov -p newtui-catalog --summary-only --fail-under-lines 80
       - run: cargo llvm-cov -p newtui-corpus --summary-only --fail-under-lines 80
+      - run: cargo llvm-cov -p newtui-markdown -p scrybe-ratatui --summary-only --fail-under-lines 80
 
   corpus-consumers:
     name: Portable corpus (native Python and Go, 80% coverage)

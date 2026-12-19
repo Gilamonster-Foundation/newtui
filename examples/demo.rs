@@ -69,6 +69,7 @@ fn run(terminal: &mut DefaultTerminal, demo: &mut Demo) -> io::Result<()> {
 
 enum Demo {
     Settings(SettingsDemo),
+    Documents(fixtures::Documents),
     Dialer(dialer_demo::DialerDemo),
     Compound(Box<compound_demo::CompoundDemo>),
     Picker(Box<PickerDemo>),
@@ -79,11 +80,18 @@ impl Demo {
     fn advance(&mut self, ticks: usize) -> bool {
         match self {
             Self::Widget(demo) => demo.advance(ticks),
-            Self::Settings(_) | Self::Picker(_) | Self::Dialer(_) | Self::Compound(_) => false,
+            Self::Documents(_)
+            | Self::Settings(_)
+            | Self::Picker(_)
+            | Self::Dialer(_)
+            | Self::Compound(_) => false,
         }
     }
     fn named(name: &str) -> Option<Self> {
         match WidgetKind::from_name(name)? {
+            WidgetKind::DocTabs => Some(Self::Documents(fixtures::Documents::new(
+                fixtures::Scenario::Normal,
+            ))),
             WidgetKind::Settings => Some(Self::Settings(SettingsDemo::new())),
             WidgetKind::Dialer => Some(Self::Dialer(dialer_demo::DialerDemo::default())),
             WidgetKind::CompoundPicker => Some(Self::Compound(Box::default())),
@@ -97,6 +105,18 @@ impl Demo {
 
     fn render(&mut self, frame: &mut Frame<'_>) {
         match self {
+            Self::Documents(demo) => {
+                let a = frame.area();
+                let output = demo.output(a.width.into(), a.height.into());
+                frame.render_widget(
+                    Paragraph::new(ratatui_lines(&output, |tone| match tone {
+                        Tone::Accent => Style::default().fg(Color::Cyan),
+                        Tone::Caution | Tone::Critical => Style::default().fg(Color::Yellow),
+                        _ => Style::default(),
+                    })),
+                    a,
+                );
+            }
             Self::Settings(demo) => demo.render(frame),
             Self::Dialer(demo) => demo.render(frame),
             Self::Compound(demo) => demo.render(frame),
@@ -108,6 +128,7 @@ impl Demo {
     /// `true` means the recorder host should exit, not that a component applied.
     fn handle(&mut self, event: KeyEvent) -> bool {
         match self {
+            Self::Documents(demo) => demo.handle(map_key(event).unwrap_or(Key::Other)),
             Self::Settings(demo) => demo.handle(event),
             Self::Dialer(demo) => map_key(event).is_some_and(|key| demo.handle(key)),
             Self::Compound(demo) => map_key(event).is_some_and(|key| demo.handle(key)),

@@ -110,6 +110,68 @@ the requested and granted heights are shown inside the modal and below it. The
 host has no pointer, so `To` is not reachable from the catalog. No Python
 binding is claimed for this Rust primitive.
 
+<!-- component: doc_tabs -->
+## `doc_tabs` — document tabs
+
+<!-- demo: doc_tabs = doc_tabs -->
+[Tape](../demos/doc_tabs.tape) · [GIF](../demos/doc_tabs.gif) · [Animated PNG](../demos/doc_tabs.png)
+
+Open a stable host ID and label for each document. Duplicate IDs activate
+their existing tab. Tab and Shift-Tab cycle without reordering. Ctrl+E
+toggles View/Edit on the focused tab. Ctrl+W closes a clean tab immediately.
+For dirty tabs, show the footer on `CloseRequested`. Forward the next key
+even when it has no binding. Enter discards, every other key keeps the tab.
+Focus moves right after close, then left at the end. The last close leaves
+an empty model. Escape outside a prompt dismisses the surface and preserves
+all tabs. Drain `take_events()` after each transition.
+
+```rust
+use newtui::components::doc_tabs::{DocTabs, ExternalChange};
+use newtui::{properties, Component, Explorer, Key, Named, Observation, PropertyOutcome};
+
+let seed = || {
+    let mut tabs = DocTabs::default();
+    tabs.open("a", "Plan");
+    tabs.open("b", "Draft");
+    tabs.set_dirty("b", true);
+    assert_eq!(tabs.external_change("b"), Some(ExternalChange::Conflict));
+    tabs.take_events();
+    tabs
+};
+let protect = Named::new("discard requires confirmation", |o: &Observation<'_>| {
+    let Observation::Transition { from, key, to, .. } = o else {
+        return PropertyOutcome::NotApplicable;
+    };
+    let draft = |v: &newtui::View| v.rows.iter().any(|r| r.label == "Draft");
+    if draft(from) && !draft(to) && (*key != Key::Enter || !from.footer.starts_with("Discard")) {
+        return PropertyOutcome::Violated("lost unsaved draft".into());
+    }
+    PropertyOutcome::Held
+});
+let report = Explorer::new([Key::Tab, Key::BackTab, Key::Ctrl('e'), Key::Ctrl('w'),
+    Key::Enter, Key::Esc, Key::Other]).explore(seed, &[
+        &properties::selection_is_always_in_range(),
+        &properties::escape_always_leaves_something(),
+        &protect,
+    ]);
+assert!(report.exhausted && report.is_clean(), "{report}");
+```
+
+[The exhaustive tests](../tests/doc_tabs.rs) check every edge for up to
+three tabs and all dirty masks, including identical labels. On external
+change reload clean documents and flag dirty ones as stale. The host owns
+the text and resolves conflicts.
+
+`newtui::doc_strip` projects titles into the single-column widget alphabet.
+It reserves the active title prefix, `*` for unsaved, `!` for stale and
+`V` or `E` for mode. When these cannot share one row it stacks the active
+cells. Give the strip enough height to display them. With `ratatui`,
+`newtui::render_doc_tabs` returns the remaining body rectangle.
+
+Run `just catalog --item doc_tabs`, press Enter and then Ctrl+W.
+The [Markdown adapter](../newtui-markdown/README.md) supplies optional bodies
+and a separate runbook demo.
+
 <!-- component: compound_picker -->
 ## `compound_picker` — confirm a selection across fields
 

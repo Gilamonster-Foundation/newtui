@@ -58,6 +58,30 @@ struct Mutation {
 /// several, when there is more than one way to break the thing it holds.
 const MUTATIONS: &[Mutation] = &[
     Mutation {
+        defect: "a second close shortcut discards the pending edits",
+        file: "src/components/doc_tabs.rs",
+        from: "if key == Key::Enter {",
+        to: "if matches!(key, Key::Enter | Key::Ctrl('w')) {",
+        expect_red: "every_document_transition_protects_unsaved_work",
+        cargo_args: &["--test", "doc_tabs"],
+    },
+    Mutation {
+        defect: "an external conflict loses its strip marker",
+        file: "src/widget/doc_tabs.rs",
+        from: "if tab.stale {",
+        to: "if false {",
+        expect_red: "active_title_and_both_alerts_survive_every_width",
+        cargo_args: &["--test", "doc_strip"],
+    },
+    Mutation {
+        defect: "reload clobbers local edits on conflict",
+        file: "newtui-markdown/src/lib.rs",
+        from: "if decision == ExternalChange::Reload {",
+        to: "if true {",
+        expect_red: "external_writes_cannot_replace_a_dirty_buffer",
+        cargo_args: &["-p", "newtui-markdown", "--test", "documents"],
+    },
+    Mutation {
         defect: "a hidden field leaks its prior draft into the root result",
         file: "src/components/compound_picker/mod.rs",
         from: "if !self.active {",
@@ -1081,6 +1105,10 @@ fn rust_sources(root: &Path) -> Vec<PathBuf> {
         "newtui-catalog/tests",
         "newtui-corpus/src",
         "newtui-corpus/tests",
+        "newtui-markdown/src",
+        "newtui-markdown/tests",
+        "newtui-markdown/examples",
+        "newtui-markdown/scrybe-ratatui/src",
         "examples/support",
     ]
     .iter()
@@ -1274,6 +1302,8 @@ fn copy_crate(root: &Path, dest: &Path) {
         "newtui-py/Cargo.toml",
         "newtui-catalog/Cargo.toml",
         "newtui-corpus/Cargo.toml",
+        "newtui-markdown/Cargo.toml",
+        "newtui-markdown/scrybe-ratatui/Cargo.toml",
         "newtui-corpus/README.md",
         "newtui-corpus/fixtures/dial.json",
         "newtui-corpus/fixtures/dial.cbor",

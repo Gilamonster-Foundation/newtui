@@ -6,6 +6,10 @@ mod butterfly_history;
 mod checklist;
 mod core_grid;
 mod diff;
+mod doc_tabs;
+pub use doc_tabs::doc_strip;
+#[cfg(feature = "ratatui")]
+pub use doc_tabs::render_doc_tabs;
 mod gauge;
 mod heat_meter;
 mod output;
