@@ -21,6 +21,12 @@ fi
 capture_init
 capture_build demo --example demo --features ratatui
 export NEWTUI_DEMO_BIN="$capture_bin"
+for tape in "${tapes[@]}"; do
+  if [[ "$tape" == demos/doc_tabs.tape ]]; then
+    capture_build doc_tabs -p newtui-markdown --example doc_tabs
+    export NEWTUI_DOC_TABS_BIN="$capture_bin"
+  fi
+done
 capture_record "${tapes[@]}"
 
 captures=()
