@@ -9,9 +9,15 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name("prepush-scope.sh").resolve()
 ZERO = "0" * 40
+
+
+def fixture_env() -> dict[str, str]:
+    """Keep the hook's repository and index out of the throwaway checkout."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
 class ScopeTest(unittest.TestCase):
@@ -33,7 +39,12 @@ class ScopeTest(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.run(
-            ["git", *args], cwd=self.root, check=True, text=True, capture_output=True
+            ["git", *args],
+            cwd=self.root,
+            env=fixture_env(),
+            check=True,
+            text=True,
+            capture_output=True,
         ).stdout.strip()
 
     def write(self, path, text):
@@ -48,16 +59,32 @@ class ScopeTest(unittest.TestCase):
 
     def scope(self, *lines):
         stdin = "".join(f"{' '.join(line)}\n" for line in lines)
-        env = {**os.environ, "PREPUSH_BASE": "origin/main"}
+        env = {**fixture_env(), "PREPUSH_BASE": "origin/main"}
         out = subprocess.run(
-            ["bash", str(SCRIPT)], cwd=self.root, input=stdin,
-            text=True, capture_output=True, env=env, check=True,
+            ["bash", str(SCRIPT)],
+            cwd=self.root,
+            input=stdin,
+            text=True,
+            capture_output=True,
+            env=env,
+            check=True,
         ).stdout.strip()
         return out.split(":", 1)[0], out
 
     def push(self, remote_sha=ZERO):
         head = self.git("rev-parse", "HEAD")
         return ("refs/heads/topic", head, "refs/heads/topic", remote_sha)
+
+    def test_hook_environment_cannot_redirect_fixture_git(self):
+        """An absolute GIT_DIR from a linked worktree redirected fixture commits."""
+        with tempfile.TemporaryDirectory() as caller:
+            hook_env = {"GIT_DIR": str(Path(caller) / ".git"), "GIT_WORK_TREE": caller}
+            with patch.dict(os.environ, hook_env):
+                self.assertEqual(
+                    self.git("rev-parse", "--absolute-git-dir"),
+                    str(self.root.resolve() / ".git"),
+                )
+                self.assertEqual(self.scope(self.push())[0], "skip")
 
     def test_unread_markdown_skips(self):
         self.write("docs/NOTES.md", "changed\n")
@@ -79,7 +106,9 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(self.scope(self.push())[0], "full")
 
     def test_branch_delete_skips(self):
-        self.assertEqual(self.scope(("(delete)", ZERO, "refs/heads/topic", self.base))[0], "skip")
+        self.assertEqual(
+            self.scope(("(delete)", ZERO, "refs/heads/topic", self.base))[0], "skip"
+        )
 
     def test_update_diffs_against_the_remote_sha(self):
         self.write("docs/NOTES.md", "one\n")
