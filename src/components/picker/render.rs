@@ -35,6 +35,14 @@ impl PickerField<'_> {
         content.saturating_add(2)
     }
 
+    fn tone(self, focused: bool) -> Tone {
+        match (focused, self) {
+            (true, _) => Tone::Accent,
+            (false, Self::Summary { .. }) => Tone::Muted,
+            (false, Self::Picker(_)) => Tone::Label,
+        }
+    }
+
     fn text(self, focused: bool, width: usize) -> String {
         let marker = if focused { "› " } else { "  " };
         let body = match self {
@@ -194,11 +202,7 @@ pub fn picker_row(
             let columns = field.width() + if i + 1 < fields.len() { 2 } else { 0 };
             runs.push(Run::new(
                 field.text(i == focus, columns),
-                if i == focus {
-                    Tone::Accent
-                } else {
-                    Tone::Label
-                },
+                field.tone(i == focus),
             ));
             x += columns;
         }
@@ -210,11 +214,7 @@ pub fn picker_row(
             if only_focus && i != focus {
                 continue;
             }
-            let tone = if i == focus {
-                Tone::Accent
-            } else {
-                Tone::Label
-            };
+            let tone = field.tone(i == focus);
             lines.push(line(&field.text(i == focus, width), tone, width));
         }
     }
