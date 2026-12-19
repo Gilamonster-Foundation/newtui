@@ -6,9 +6,9 @@ pub mod options;
 mod palette;
 
 use fixtures::{
-    notice_text, settings_seed, BspPreview, CompoundPreview, DemoStream, DialerPreview,
-    DiffPreview, Documents, Entry, FoldPreview, Kind, LinkedPreview, ModalPreview, PickerPreview,
-    Scenario, ENTRIES,
+    notice_text, settings_seed, AccordionPreview, BspPreview, CompoundPreview, DemoStream,
+    DialerPreview, DiffPreview, Documents, Entry, FoldPreview, Kind, LinkedPreview, ModalPreview,
+    PickerPreview, Scenario, ENTRIES,
 };
 use newtui::{
     components::settings_panel::SettingsPanel, ratatui_lines, Component, Flow, Key, WidgetOutput,
@@ -42,6 +42,7 @@ pub struct Catalog {
     dialer: DialerPreview,
     compound: CompoundPreview,
     documents: Documents,
+    accordion: AccordionPreview,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -77,6 +78,7 @@ impl Catalog {
             dialer: DialerPreview::new(options.scenario),
             compound: CompoundPreview::new(options.scenario),
             documents: Documents::new(options.scenario),
+            accordion: AccordionPreview::new(options.scenario),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -115,6 +117,7 @@ impl Catalog {
         self.dialer = DialerPreview::new(self.scenario);
         self.compound = CompoundPreview::new(self.scenario);
         self.documents = Documents::new(self.scenario);
+        self.accordion = AccordionPreview::new(self.scenario);
         self.stream.reset();
         self.notice_index = 0;
     }
@@ -131,6 +134,13 @@ impl Catalog {
 
     /// Called by the terminal host's deadline, never by render or key decoding.
     pub fn advance(&mut self, ticks: usize) -> bool {
+        if self.animated
+            && self
+                .selected_entry()
+                .is_some_and(|e| e.kind == Kind::Accordion)
+        {
+            return self.accordion.advance(ticks);
+        }
         self.animated
             && self
                 .selected_entry()
@@ -255,6 +265,16 @@ impl Catalog {
                 }
                 _ => {}
             }
+        }
+        if self.focused
+            && self
+                .selected_entry()
+                .is_some_and(|e| e.kind == Kind::Accordion)
+        {
+            if self.accordion.handle(map_key(event).unwrap_or(Key::Other)) {
+                self.focused = false;
+            }
+            return false;
         }
         if documents {
             if self.documents.handle(map_key(event).unwrap_or(Key::Other)) {
@@ -469,6 +489,12 @@ impl Catalog {
         {
             let area = self.preview_content_rect(frame.area()).unwrap_or_default();
             self.fold.resize(area.height);
+        } else if self
+            .selected_entry()
+            .is_some_and(|e| e.kind == Kind::Accordion)
+        {
+            let area = self.preview_content_rect(frame.area()).unwrap_or_default();
+            self.accordion.resize(area.height.into());
         }
         let palette = Palette::for_theme(self.theme);
         frame.render_widget(
@@ -513,6 +539,12 @@ impl Catalog {
         }
         let hint = if self.searching {
             "SEARCH   type to filter · Enter keep · Esc clear"
+        } else if self.focused
+            && self
+                .selected_entry()
+                .is_some_and(|e| e.kind == Kind::Accordion)
+        {
+            "ACCORDION   Tab header · ↑↓ scroll · Enter fold · End follow\nd deployment · i enter child · Esc back\n. step · p pause · r replay · F1 catalog"
         } else if self.focused
             && self
                 .selected_entry()
@@ -660,6 +692,7 @@ impl Catalog {
                             | Kind::LinkedPanes
                             | Kind::FoldList
                             | Kind::Picker
+                            | Kind::Accordion
                             | Kind::DocTabs
                             | Kind::CompoundPicker
                             | Kind::Dialer => "  INTERACTIVE",
@@ -761,6 +794,8 @@ impl Catalog {
                 Some(self.compound.status())
             } else if entry.kind == Kind::DocTabs {
                 Some(self.documents.status())
+            } else if entry.kind == Kind::Accordion {
+                Some(self.accordion.status())
             } else if entry.kind == Kind::Modal {
                 Some(self.modal.status())
             } else if entry.kind == Kind::FoldList {
@@ -960,6 +995,9 @@ impl Catalog {
     }
 
     fn widget_output(&self, entry: &Entry, content: Rect) -> WidgetOutput {
+        if entry.kind == Kind::Accordion {
+            return self.accordion.output(content.width.into());
+        }
         if entry.kind == Kind::DocTabs {
             return self
                 .documents
@@ -1519,6 +1557,37 @@ mod tests {
 
     fn press(catalog: &mut Catalog, code: KeyCode) -> bool {
         catalog.handle(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[test]
+    fn accordion_keeps_a_reader_in_place_and_returns_from_a_host() {
+        let mut c = Catalog::new(Options {
+            item: Kind::Accordion,
+            width: 72,
+            animate: true,
+            ..Options::default()
+        });
+        press(&mut c, KeyCode::Enter);
+        press(&mut c, KeyCode::Down);
+        assert!(c.advance(32));
+        let screen = text(&render(&mut c, 150, 46));
+        assert!(
+            screen.contains("Smoke tests") && screen.contains("rows 2–5 of 7"),
+            "{screen}"
+        );
+        for key in [
+            KeyCode::Char('d'),
+            KeyCode::Char('i'),
+            KeyCode::Tab,
+            KeyCode::Enter,
+        ] {
+            press(&mut c, key);
+        }
+        assert!(text(&render(&mut c, 150, 46)).contains("probe timed out"));
+        press(&mut c, KeyCode::Esc);
+        assert!(c.focused);
+        press(&mut c, KeyCode::Esc);
+        assert!(!c.focused);
     }
 
     #[test]
