@@ -206,7 +206,7 @@ pub const ENTRIES: &[Entry] = &[
     Entry {
         id: "accordion",
         name: "Accordion",
-        description: "Follow live jobs or press c for a recursive Accordion with a form, Markdown and charts.",
+        description: "Follow live jobs, press c for a recursive Accordion or l for a live session and deployment console.",
         data: "Ordered job IDs, summaries, status labels and host-owned detail ranges.",
         kind: Kind::Accordion,
     },
