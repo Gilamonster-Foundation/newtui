@@ -52,6 +52,30 @@ The tapes pin the fixture, palette, font, pixel viewport and key sequence, and
 disable cursor blinking. Inspect every generated frame before replacing a
 documentation image; an empty border is not evidence that a widget rendered.
 
+## Try the Accordion
+
+```sh
+cargo run --example demo --features ratatui -- accordion
+```
+
+[Watch the recording](accordion.gif) or regenerate it with `just demo accordion`.
+Scroll down inside Integration tests. Watch Package artifacts finish at
+eight seconds and Smoke tests open while the failure stays in place.
+Press End to resume following. All work is simulated in memory.
+
+| Key | Action |
+|---|---|
+| Tab / Shift-Tab | Move to the next or previous header |
+| Enter, Space or header click | Toggle details |
+| Right / Left | Pin open or keep closed |
+| Arrows up/down and page keys | Scroll the body, then move between jobs |
+| End or e | Follow the latest activity |
+| d | Switch between CI and deployment |
+| i, then Tab and Enter | Enter Canary hosts and inspect the next host |
+| Esc | Return to the header or exit the outer list |
+| p / . / r | Pause or resume, advance one second, replay |
+| n / q | Toggle a narrow list or quit |
+
 ## Try document tabs
 
 ```sh
@@ -136,6 +160,7 @@ and the test are describing the same component:
 
 | Demo | Shows |
 |---|---|
+| `accordion` | Read a CI failure during live completion, then inspect a nested deployment log |
 | `doc_tabs` | Runbooks, Markdown editing, clean reload, stale warnings and confirmed discard |
 | `compound_picker` | Pair selection, narrow summaries, cancellation, dependent zones and a nested dial with one final confirmation |
 | `dialer` | Two independent settings, compact positions and a simulated approval with scope preview, cancellation and explicit denial |
