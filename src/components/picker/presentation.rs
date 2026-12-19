@@ -1,4 +1,4 @@
-use super::{Picker, PickerResult};
+use super::{Picker, PickerCatalog, PickerResult};
 use crate::{Component, Fingerprint, Flow, Key, Row, View};
 
 impl Picker {
@@ -110,9 +110,6 @@ impl Component for Picker {
     fn fingerprint(&self) -> Fingerprint {
         // Off-screen data affects future searches. Keep every optional value
         // and sequence boundary distinct, including empty host IDs and terms.
-        fn optional(fp: Fingerprint, s: Option<&str>) -> Fingerprint {
-            fp.and(s.is_some()).and(s.unwrap_or_default())
-        }
         let mut fp = Fingerprint::of_view(&self.view())
             .and(&self.spec.id)
             .and(&self.spec.source)
@@ -130,7 +127,18 @@ impl Component for Picker {
         ] {
             fp = optional(fp, value);
         }
-        for c in self.catalog.choices() {
+        self.catalog.include_in(fp)
+    }
+}
+
+fn optional(fp: Fingerprint, s: Option<&str>) -> Fingerprint {
+    fp.and(s.is_some()).and(s.unwrap_or_default())
+}
+
+impl PickerCatalog {
+    pub(crate) fn include_in(&self, mut fp: Fingerprint) -> Fingerprint {
+        fp = fp.and(self.choices().len());
+        for c in self.choices() {
             fp = fp.and(&c.id).and(&c.label).and(c.terms.len());
             for term in &c.terms {
                 fp = fp.and(term);
