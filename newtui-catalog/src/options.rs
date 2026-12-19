@@ -6,6 +6,7 @@ use newtui::{DiffGeometry, Key};
 pub const HELP: &str = "newtui-catalog — Shawn's custom TUI widgets\n\n\
 Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]\n\n\
   --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, checklist, diff, bsp, modal, linked_panes, fold_list, picker, dialer, compound_picker, doc_tabs, accordion\n\
+               Use --item recursive_accordion to open the full-screen Accordion demo.\n\
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
   --width      Preview content columns, 1..200 (narrow starts at 8)\n\
@@ -27,6 +28,7 @@ Fold list: arrows/Page/Home/End scroll then move, Tab item, Space fold, a/d live
 Picker: type to search, Tab changes fields, Enter applies, Esc collapses then cancels.\n\
 Dialer: Up/Down changes fields, Left/Right adjusts, Enter applies both, Esc cancels.\n\
 Compound Picker: Tab changes fields, Enter opens or applies, Esc backs out, Ctrl-G switches examples.\n\
+Accordion: c opens the recursive demo. Use i to enter a section, Esc to go back or F1 for the catalog.\n\
 Numeric pieces: Space live/pause, . single step, r reset. Animated BSP: n data/geometry.\n\
 Ctrl-C exits from any mode. All examples use deterministic local data.\n";
 
@@ -55,6 +57,7 @@ impl Theme {
 #[derive(Clone, Debug)]
 pub struct Options {
     pub item: Kind,
+    pub recursive: bool,
     pub scenario: Scenario,
     pub theme: Theme,
     pub width: u16,
@@ -69,6 +72,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             item: Kind::Settings,
+            recursive: false,
             scenario: Scenario::Normal,
             theme: Theme::Dark,
             width: 48,
@@ -124,8 +128,13 @@ impl Options {
             let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
             match flag.as_str() {
                 "--item" => {
-                    options.item = Kind::from_name(&value)
-                        .ok_or_else(|| format!("unknown item `{value}`; use --list"))?
+                    options.recursive = value == "recursive_accordion";
+                    options.item = if options.recursive {
+                        Kind::Accordion
+                    } else {
+                        Kind::from_name(&value)
+                            .ok_or_else(|| format!("unknown item `{value}`; use --list"))?
+                    };
                 }
                 "--scenario" => {
                     options.scenario = Scenario::parse(&value)
