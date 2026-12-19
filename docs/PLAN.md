@@ -539,22 +539,20 @@ the tree-shaped version of the Esc swallowed below the first row.
 
 ---
 
-### Package L — the tabbed document container (needs F)
+### Package L — the tabbed document container
 
-Tabs of open documents, the centre of the PyCharm-shaped composition. A state
-machine over: which tab is active, tab order, and the dirty flag per tab. The
-documents are the host's.
+**Shipped.** [DocTabs](CATALOG.md#doc_tabs--document-tabs) works independently of
+split panes. The host supplies document IDs, titles and text. Tab and Shift-Tab
+move focus in stable order. Ctrl+E toggles View/Edit per tab. Ctrl+W closes
+clean tabs and asks before closing a dirty tab. Only Enter discards changes.
+Focus moves to the next neighbour, otherwise the previous one. Closing the
+last document leaves no active index.
 
-Closing the active tab must land focus somewhere defined, and the rule is the
-operator's expectation, not the implementation's convenience — the neighbour,
-not "index 0". (gilamonster-agent's cockpit shipped exactly that bug: a
-background pane exiting refocused `panes()[0]` and stole the operator's
-keyboard.)
-
-**Acceptance:** closing a tab focuses its neighbour; closing the last tab
-leaves a defined empty state rather than an out-of-range index; a dirty tab
-cannot be closed without the host being told; tab order survives
-activation changes; explored with `exhausted: true`.
+External changes reload clean buffers. Dirty documents stay open with their
+edits and a stale warning. The [optional Markdown adapter](../newtui-markdown/README.md)
+handles the body and calls the host to save. The dependency-free component
+has exhaustive transition tests for zero through three tabs with every
+combination of dirty flags.
 
 ---
 
