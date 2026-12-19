@@ -21,13 +21,15 @@ fi
 capture_init
 capture_build demo --example demo --features ratatui
 export NEWTUI_DEMO_BIN="$capture_bin"
+catalog_built=0
 for tape in "${tapes[@]}"; do
   if [[ "$tape" == demos/doc_tabs.tape ]]; then
     capture_build doc_tabs -p newtui-markdown --example doc_tabs
     export NEWTUI_DOC_TABS_BIN="$capture_bin"
-  elif [[ "$tape" == demos/recursive_accordion.tape ]]; then
+  elif [[ "$tape" =~ ^demos/(recursive_accordion|live_session|deployment)\.tape$ && "$catalog_built" == 0 ]]; then
     capture_build newtui-catalog -p newtui-catalog
     export NEWTUI_CATALOG_BIN="$capture_bin"
+    catalog_built=1
   fi
 done
 capture_record "${tapes[@]}"
