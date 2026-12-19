@@ -4,6 +4,7 @@ pub mod fixtures;
 
 pub mod options;
 mod palette;
+mod recursive_accordion;
 
 use fixtures::{
     notice_text, settings_seed, AccordionPreview, BspPreview, CompoundPreview, DemoStream,
@@ -43,6 +44,8 @@ pub struct Catalog {
     compound: CompoundPreview,
     documents: Documents,
     accordion: AccordionPreview,
+    recursive: recursive_accordion::Demo,
+    recursive_open: bool,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -79,6 +82,8 @@ impl Catalog {
             compound: CompoundPreview::new(options.scenario),
             documents: Documents::new(options.scenario),
             accordion: AccordionPreview::new(options.scenario),
+            recursive: recursive_accordion::Demo::new(),
+            recursive_open: options.recursive,
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -134,6 +139,9 @@ impl Catalog {
 
     /// Called by the terminal host's deadline, never by render or key decoding.
     pub fn advance(&mut self, ticks: usize) -> bool {
+        if self.recursive_open {
+            return self.recursive.advance(ticks);
+        }
         if self.animated
             && self
                 .selected_entry()
@@ -187,6 +195,23 @@ impl Catalog {
         if event.code == KeyCode::Char('c') && event.modifiers.contains(KeyModifiers::CONTROL) {
             return true;
         }
+        if self.recursive_open {
+            match event.code {
+                KeyCode::F(1) => self.recursive_open = false,
+                KeyCode::F(4) => self.recursive = recursive_accordion::Demo::new(),
+                _ => {
+                    let key = if event.code == KeyCode::Delete {
+                        Key::Ctrl('d')
+                    } else {
+                        map_key(event).unwrap_or(Key::Other)
+                    };
+                    if self.recursive.key(key) {
+                        self.recursive_open = false;
+                    }
+                }
+            }
+            return false;
+        }
         if self.searching {
             match event.code {
                 KeyCode::Esc => {
@@ -213,6 +238,16 @@ impl Catalog {
             return false;
         }
         match event.code {
+            KeyCode::Char('c')
+                if event.modifiers.is_empty()
+                    && self
+                        .selected_entry()
+                        .is_some_and(|e| e.kind == Kind::Accordion) =>
+            {
+                self.focused = false;
+                self.recursive_open = true;
+                return false;
+            }
             KeyCode::F(1) => {
                 self.focused = false;
                 return false;
@@ -469,6 +504,10 @@ impl Catalog {
 
     /// Draw the same host that is used for live browsing and recorded screenshots.
     pub fn render(&mut self, frame: &mut Frame<'_>) {
+        if self.recursive_open {
+            self.recursive.draw(frame);
+            return;
+        }
         if self
             .selected_entry()
             .is_some_and(|entry| entry.kind == Kind::LinkedPanes)
@@ -544,7 +583,7 @@ impl Catalog {
                 .selected_entry()
                 .is_some_and(|e| e.kind == Kind::Accordion)
         {
-            "ACCORDION   Tab header · ↑↓ scroll · Enter fold · End follow\nd deployment · i enter child · Esc back\n. step · p pause · r replay · F1 catalog"
+            "ACCORDION   Tab header · ↑↓ scroll · Enter fold · End follow\nc recursive demo · d deployment · i enter child · Esc back\n. step · p pause · r replay · F1 catalog"
         } else if self.focused
             && self
                 .selected_entry()
