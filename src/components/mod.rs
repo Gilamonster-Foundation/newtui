@@ -6,6 +6,7 @@
 
 pub mod compound_picker;
 pub mod dialer;
+pub mod doc_tabs;
 pub mod fold_list;
 pub mod linked_panes;
 pub mod picker;
