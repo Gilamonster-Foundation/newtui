@@ -80,18 +80,27 @@ pub struct Fingerprint {
 
 /// What a fingerprint is built from.
 ///
-/// Two arms so that a view-derived identity and a caller-supplied one are
-/// different KINDS of value, not two strings that a control character in a row
-/// label could make equal.
+/// Keep views, caller-supplied seeds and child state structurally distinct.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum FingerprintBase {
     /// Everything the component displays.
     View(View),
+    /// A parent view and all ordered child identities.
+    Compound(View, Vec<Fingerprint>),
     /// A caller's own summary of what makes this state itself.
     Opaque(String),
 }
 
 impl Fingerprint {
+    // Display output is for people and can be ambiguous. Preserve the
+    // actual child identities, including everything their views omit.
+    pub(crate) fn compound(view: View, children: Vec<Self>) -> Self {
+        Self {
+            base: FingerprintBase::Compound(view, children),
+            extra: Vec::new(),
+        }
+    }
+
     /// Fingerprint a component by everything it displays.
     ///
     /// Every field of every row, because a row that differs only in its note is
@@ -135,7 +144,7 @@ impl core::fmt::Display for Fingerprint {
         // moment it matters should not be full of control characters.
         match &self.base {
             FingerprintBase::Opaque(seed) => f.write_str(seed)?,
-            FingerprintBase::View(view) => {
+            FingerprintBase::View(view) | FingerprintBase::Compound(view, _) => {
                 write!(f, "{}/{}", view.title, view.footer)?;
                 for row in &view.rows {
                     write!(
