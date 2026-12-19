@@ -35,7 +35,8 @@ fn help_and_registry_are_available_without_a_terminal() {
             "linked_panes",
             "fold_list",
             "picker",
-            "dialer"
+            "dialer",
+            "compound_picker"
         ]
     );
 }
