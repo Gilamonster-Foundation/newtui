@@ -160,10 +160,66 @@ missing or disabled candidate requires a fresh ↑↓ selection by ID.
 Run `just catalog --item picker --width 88` and press Enter. The
 [example host](../examples/support/picker.rs) uses Tab and Shift+Tab to
 collapse one menu and open the next. It reads the candidate IDs for the
-preview and handles Enter and Esc for both menus and a local density dial.
+preview and handles Enter and Esc for both menus and a Density `Dialer`.
 `picker_row` stacks summaries on narrow screens. Pass its cells to
 `ratatui_lines` with the optional `ratatui` feature, or read each line's
 `text()` without a terminal.
+
+<!-- component: dialer -->
+## `dialer` — step through ordered choices
+
+<!-- demo: dialer = dialer -->
+[Tape](../demos/dialer.tape) · [GIF](../demos/dialer.gif) · [Animated PNG](../demos/dialer.png)
+
+Use a Dialer when a few ordered values fit on a single row. The field ID
+identifies the instance. Resolve its source to an ordered catalog of unique
+IDs. Dialer and Picker share the same immutable catalog, so cloning a catalog
+lets two fields edit independent drafts.
+
+```rust
+use newtui::{Component, Flow, Key};
+use newtui::components::dialer::{
+    Dialer, DialerCatalog, DialerResult, DialerSpec, DialerStop,
+};
+
+let spec = DialerSpec::new("density", "Density", "spacing");
+let spacing = DialerCatalog::new([
+    DialerStop::new("compact", "Compact"),
+    DialerStop::new("mid", "Comfortable"),
+    DialerStop::new("wide", "Spacious"),
+]).unwrap();
+let mut field = Dialer::new(spec, spacing, Some("mid".into()), None);
+assert!(field.plain_text(18).contains("2/3 Comfortable"));
+
+let mut solo = field.clone();
+assert_eq!(solo.handle(Key::Right), Flow::Stay);
+assert_eq!(solo.handle(Key::Enter), Flow::Close(true));
+assert_eq!(solo.result(), Some(&DialerResult::Accepted("wide".into())));
+
+assert!(field.step(Key::Right));
+assert_eq!(field.candidate_id(), Some("wide"));
+assert!(!field.step(Key::Enter));
+assert_eq!(field.result(), None);
+field.discard();
+assert_eq!(field.candidate_id(), Some("mid"));
+```
+
+←→ skips disabled stops and stays at each end. Set `digits` to enable
+1–9 as displayed positions, counting disabled gaps. Neither shortcut submits.
+An empty catalog, a disabled stop or an unknown ID leaves no valid draft.
+`refresh` resolves by ID. If the draft disappears, Enter waits for a fresh
+choice. Right starts at the first enabled stop and Left at the last.
+
+In a form, use `set_focused` and route edits through `step`. The parent
+handles traversal and decides when to apply or discard all drafts. Standalone
+Esc restores the current value. For aligned meters, pass the widest caption
+length to `line`. Set `ascii` for plain markers. Feed `output` to
+`ratatui_lines` for styled cells or use `summary` for a host-owned cursor.
+
+Run `just catalog --item dialer --width 72` and press Enter to adjust
+[Density and Verbosity](../examples/support/dialer.rs). The
+[recorded demo](../demos/README.md#try-the-dialer) also shows a synthetic
+request with an Allow scope and an independent Deny action.
 
 <!-- component: fold_list -->
 ## `fold_list` — frames that unfold inside a window

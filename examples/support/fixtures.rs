@@ -9,6 +9,9 @@ pub use modal::ModalPreview;
 #[path = "fold.rs"]
 mod fold;
 pub use fold::FoldPreview;
+#[path = "dialer.rs"]
+mod dialer;
+pub use dialer::DialerPreview;
 #[path = "picker.rs"]
 pub mod picker;
 pub use picker::PickerPreview;
@@ -56,6 +59,7 @@ pub enum Kind {
     LinkedPanes,
     FoldList,
     Picker,
+    Dialer,
 }
 
 /// The registry intentionally names only shipped library exports.
@@ -166,6 +170,13 @@ pub const ENTRIES: &[Entry] = &[
         data: "Field definitions, ordered catalogs and current choice IDs.",
         kind: Kind::Picker,
     },
+    Entry {
+        id: "dialer",
+        name: "Dialer",
+        description: "Step through ordered choices and preview both settings together.",
+        data: "Field definitions, current IDs and ordered stops with optional disabled reasons.",
+        kind: Kind::Dialer,
+    },
 ];
 
 /// Bounded, reproducible input domains; no clocks or metric collectors.
@@ -216,6 +227,7 @@ impl Scenario {
     pub fn note(self, kind: Kind) -> &'static str {
         match (self, kind) {
             (_, Kind::Picker) => "Type to search. Tab changes fields. Enter applies the complete draft.",
+            (_, Kind::Dialer) => "Use left and right to adjust, up and down to change rows. Enter applies both drafts.",
             (Self::Empty, Kind::FoldList) => "Nothing is retained; no frame or selection is invented.",
             (Self::Error, Kind::FoldList) => "An expired body keeps its frame and shows no row.",
             (_, Kind::FoldList) => "> selected, + folded, - unfolded. The inner bar is a frame's window; the outer bar is the list.",
@@ -307,6 +319,7 @@ impl Kind {
             Self::LinkedPanes => "linked panes",
             Self::FoldList => "tool output",
             Self::Picker => "picker",
+            Self::Dialer => "dialer",
         }
     }
 
@@ -361,6 +374,7 @@ impl Kind {
         Some(match self {
             Self::Settings => return None,
             Self::Picker => PickerPreview::new(scenario).output(width, 10),
+            Self::Dialer => DialerPreview::new(scenario).output(width, 2),
             Self::ButterflyHistory => {
                 let history = DemoStream::default().histories();
                 let (tx, rx): (&[f64], &[f64]) = match scenario {

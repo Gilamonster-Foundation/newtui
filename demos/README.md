@@ -52,6 +52,24 @@ The tapes pin the fixture, palette, font, pixel viewport and key sequence, and
 disable cursor blinking. Inspect every generated frame before replacing a
 documentation image; an empty border is not evidence that a widget rendered.
 
+## Try the Dialer
+
+```sh
+cargo run --example demo --features ratatui -- dialer
+```
+
+Use **←→** to adjust Density, **↓** to switch to Verbosity and **c** to
+try a 20-column row. Enter applies both drafts. Esc restores both.
+
+Press **a** for the [simulated approval prompt](../examples/support/approval.rs).
+It opens on Deny. Move up to Allow, choose a scope with **←→** or **1–4**,
+then move down and back up. The scope survives. Enter shows the offered ID.
+Esc leaves the request unanswered. The example changes no permissions and
+runs no commands.
+
+Press **r** to start fresh, **s** for settings or **q** to quit.
+[Watch the recording](dialer.gif) or try the same Density field in the Picker.
+
 ## Try the Picker
 
 ```sh
@@ -82,6 +100,7 @@ and the test are describing the same component:
 
 | Demo | Shows |
 |---|---|
+| `dialer` | Two independent settings, compact positions and a simulated approval with scope preview, cancellation and explicit denial |
 | `picker` | Search Language, preview Rust, collapse and cancel, then apply both selections and a density change together |
 | `settings` | ↑↓ through rows, ←→ dialling a value, an unreachable backend explaining itself, a door that does not dial, Esc leaving without applying |
 | `sparkline` | a full history scrolling through repeated rises and falls, then a brief width change and pause/single step |

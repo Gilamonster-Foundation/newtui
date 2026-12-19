@@ -3,6 +3,8 @@ use std::time::Instant;
 
 // Both hosts use one registry and the same fixed inputs. The library itself
 // never acquires a dependency on its catalog executable.
+#[path = "support/dialer_demo.rs"]
+mod dialer_demo;
 #[allow(dead_code)]
 #[path = "support/fixtures.rs"]
 mod fixtures;
@@ -65,6 +67,7 @@ fn run(terminal: &mut DefaultTerminal, demo: &mut Demo) -> io::Result<()> {
 
 enum Demo {
     Settings(SettingsDemo),
+    Dialer(dialer_demo::DialerDemo),
     Picker(Box<PickerDemo>),
     Widget(Box<WidgetDemo>),
 }
@@ -73,12 +76,13 @@ impl Demo {
     fn advance(&mut self, ticks: usize) -> bool {
         match self {
             Self::Widget(demo) => demo.advance(ticks),
-            Self::Settings(_) | Self::Picker(_) => false,
+            Self::Settings(_) | Self::Picker(_) | Self::Dialer(_) => false,
         }
     }
     fn named(name: &str) -> Option<Self> {
         match WidgetKind::from_name(name)? {
             WidgetKind::Settings => Some(Self::Settings(SettingsDemo::new())),
+            WidgetKind::Dialer => Some(Self::Dialer(dialer_demo::DialerDemo::default())),
             WidgetKind::Picker => Some(Self::Picker(Box::default())),
             kind => Some(Self::Widget(Box::new(WidgetDemo::new(
                 kind,
@@ -90,6 +94,7 @@ impl Demo {
     fn render(&mut self, frame: &mut Frame<'_>) {
         match self {
             Self::Settings(demo) => demo.render(frame),
+            Self::Dialer(demo) => demo.render(frame),
             Self::Picker(demo) => demo.render(frame),
             Self::Widget(demo) => demo.render(frame),
         }
@@ -99,6 +104,7 @@ impl Demo {
     fn handle(&mut self, event: KeyEvent) -> bool {
         match self {
             Self::Settings(demo) => demo.handle(event),
+            Self::Dialer(demo) => map_key(event).is_some_and(|key| demo.handle(key)),
             Self::Picker(demo) if event.code == KeyCode::F(4) => {
                 demo.reset();
                 false
@@ -590,6 +596,35 @@ impl WidgetDemo {
 pub(crate) fn assert_recorded_demos_render_content() {
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
+
+    let mut dialer = Demo::named("dialer").unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(92, 18)).unwrap();
+    for (key, expected) in [
+        (KeyCode::Right, "Spacious"),
+        (KeyCode::Down, "› Verbosity"),
+        (KeyCode::Char('c'), "3/3 Spacious"),
+        (KeyCode::Enter, "Applied"),
+        (KeyCode::Char('a'), "› Deny"),
+        (KeyCode::Up, "› Allow"),
+        (KeyCode::Right, "Session"),
+        (KeyCode::Down, "Exec(git status)"),
+        (KeyCode::Up, "Session"),
+        (KeyCode::Char('4'), "Always"),
+        (KeyCode::Esc, "No answer"),
+        (KeyCode::Char('r'), "Once"),
+        (KeyCode::Enter, "deny-request"),
+    ] {
+        assert!(!dialer.handle(KeyEvent::new(key, KeyModifiers::NONE)));
+        terminal.draw(|frame| dialer.render(frame)).unwrap();
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(text.contains(expected), "{expected} missing from {text}");
+    }
 
     let mut picker = Demo::named("picker").unwrap();
     let mut terminal = Terminal::new(TestBackend::new(96, 19)).unwrap();

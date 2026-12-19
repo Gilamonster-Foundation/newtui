@@ -1,17 +1,13 @@
 //! A small host with two independent menus and a three-stop density dial.
 //! Only this host knows what an extension means or how to apply a whole draft.
 
-use super::Scenario;
+use super::{dialer, Scenario};
+use newtui::components::dialer::Dialer;
 use newtui::components::picker::{
     picker_row, Picker, PickerCatalog, PickerChoice, PickerField, PickerSpec,
 };
 use newtui::{Flow, Key, WidgetOutput};
 
-const DENSITIES: [(&str, &str); 3] = [
-    ("compact", "Compact"),
-    ("mid", "Comfortable"),
-    ("wide", "Spacious"),
-];
 const FIELDS: [&str; 3] = ["Theme", "Language", "Density"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,7 +15,7 @@ pub enum Outcome {
     Applied {
         theme: String,
         language: String,
-        density: &'static str,
+        density: String,
     },
     Cancelled,
 }
@@ -27,7 +23,7 @@ pub enum Outcome {
 #[derive(Debug, Clone)]
 pub struct PickerPreview {
     menus: [Picker; 2],
-    density: usize,
+    density: Box<Dialer>,
     focus: usize,
     outcome: Option<Outcome>,
 }
@@ -90,7 +86,7 @@ impl PickerPreview {
         );
         let mut host = Self {
             menus: [theme, lang],
-            density: 1,
+            density: Box::new(dialer::density()),
             focus: 0,
             outcome: None,
         };
@@ -103,6 +99,7 @@ impl PickerPreview {
             p.collapse();
         }
         self.focus = next;
+        self.density.set_focused(next == 2);
         if let Some(menu) = self.menus.get_mut(next) {
             menu.open();
         }
@@ -126,7 +123,7 @@ impl PickerPreview {
                 for p in &mut self.menus {
                     p.discard();
                 }
-                self.density = 1;
+                self.density.discard();
                 self.outcome = Some(Outcome::Cancelled);
                 return Flow::Close(false);
             }
@@ -135,23 +132,25 @@ impl PickerPreview {
                     self.focus(index);
                     return Flow::Stay;
                 }
+                let Some(density) = self.density.candidate_id() else {
+                    self.focus(2);
+                    return Flow::Stay;
+                };
                 self.outcome = Some(Outcome::Applied {
                     theme: self.menus[0].candidate_id().unwrap().into(),
                     language: self.menus[1].candidate_id().unwrap().into(),
-                    density: DENSITIES[self.density].0,
+                    density: density.into(),
                 });
                 for p in &mut self.menus {
                     p.collapse();
                 }
                 return Flow::Close(true);
             }
-            Key::Left if self.focus == 2 => self.density = self.density.saturating_sub(1),
-            Key::Right if self.focus == 2 => {
-                self.density = (self.density + 1).min(DENSITIES.len() - 1)
-            }
             _ => {
                 if let Some(p) = self.menus.get_mut(self.focus) {
                     p.browse(key);
+                } else {
+                    self.density.step(key);
                 }
             }
         }
@@ -171,24 +170,20 @@ impl PickerPreview {
                 let lang = self.menus[1]
                     .candidate()
                     .map_or_else(|| "—".into(), |c| format!("{} · .{}", c.label, c.id));
-                format!("Preview   {theme} · {lang} · {}", DENSITIES[self.density].1)
+                let density = self.density.candidate().map_or("—", |s| &s.label);
+                format!("Preview   {theme} · {lang} · {density}")
             }
         }
     }
 
     pub fn output(&self, width: usize, height: usize) -> WidgetOutput {
-        let dial = format!(
-            "Density {}{} {}",
-            "■".repeat(self.density + 1),
-            "□".repeat(DENSITIES.len() - self.density - 1),
-            DENSITIES[self.density].1
-        );
+        let dial = self.density.summary(width.saturating_sub(2));
         let fields = [
             PickerField::Picker(&self.menus[0]),
             PickerField::Picker(&self.menus[1]),
             PickerField::Summary {
                 text: &dial,
-                width: 23,
+                width: self.density.preferred_width() - 2,
             },
         ];
         let next = FIELDS[(self.focus + 1) % FIELDS.len()];
