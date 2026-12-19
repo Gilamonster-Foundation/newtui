@@ -110,6 +110,61 @@ the requested and granted heights are shown inside the modal and below it. The
 host has no pointer, so `To` is not reachable from the catalog. No Python
 binding is claimed for this Rust primitive.
 
+<!-- component: picker -->
+## `picker` — search and preview a single choice
+
+<!-- demo: picker = picker -->
+[Tape](../demos/picker.tape) · [GIF](../demos/picker.gif) · [Animated PNG](../demos/picker.png)
+
+[Try six color schemes and configurations](../demos/README.md#try-the-picker)
+
+Give each field its own `PickerSpec` and resolve its `source` to a
+`PickerCatalog`. Two fields can share the catalog by cloning it. Each keeps
+its own draft, query and scroll position. IDs must be unique within a
+catalog. Labels can repeat.
+
+```rust
+use newtui::{Component, Flow, Key};
+use newtui::components::picker::{
+    Picker, PickerCatalog, PickerChoice, PickerResult, PickerSpec,
+};
+
+let spec = PickerSpec::new("theme", "Theme", "themes");
+let themes = PickerCatalog::new([
+    PickerChoice::new("solar", "Solar"),
+    PickerChoice::new("dusk", "Dusk"),
+    PickerChoice::new("mist", "Mist"),
+]).unwrap();
+let mut field = Picker::new(spec, themes, Some("solar".into()), None);
+let mut standalone = field.clone();
+assert_eq!(standalone.handle(Key::Down), Flow::Stay);
+assert_eq!(standalone.candidate_id(), Some("dusk"));
+assert_eq!(standalone.handle(Key::Enter), Flow::Close(true));
+assert_eq!(standalone.result(), Some(&PickerResult::Accepted("dusk".into())));
+
+assert!(field.browse(Key::Down));
+assert_eq!(field.candidate_id(), Some("dusk"));
+assert!(!field.browse(Key::Enter));
+assert_eq!(field.result(), None);
+assert!(field.plain_text(36, 7).contains("Dusk"));
+```
+
+↑↓ stops at either end and skips disabled choices and group headings.
+Type to search labels and additional terms, or use Backspace to erase one
+character. Set `search` to a character limit or `None` to disable it.
+`viewport` counts choices. The star marks the original value and the
+cursor marks the preview. ←→ inspects a clipped label. Esc collapses the
+menu, then cancels. An empty result blocks Enter. After `refresh`, a
+missing or disabled candidate requires a fresh ↑↓ selection by ID.
+
+Run `just catalog --item picker --width 88` and press Enter. The
+[example host](../examples/support/picker.rs) uses Tab and Shift+Tab to
+collapse one menu and open the next. It reads the candidate IDs for the
+preview and handles Enter and Esc for both menus and a local density dial.
+`picker_row` stacks summaries on narrow screens. Pass its cells to
+`ratatui_lines` with the optional `ratatui` feature, or read each line's
+`text()` without a terminal.
+
 <!-- component: fold_list -->
 ## `fold_list` — frames that unfold inside a window
 
