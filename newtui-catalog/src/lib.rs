@@ -6,8 +6,8 @@ pub mod options;
 mod palette;
 
 use fixtures::{
-    notice_text, settings_seed, BspPreview, DemoStream, DiffPreview, Entry, FoldPreview, Kind,
-    LinkedPreview, ModalPreview, PickerPreview, Scenario, ENTRIES,
+    notice_text, settings_seed, BspPreview, DemoStream, DialerPreview, DiffPreview, Entry,
+    FoldPreview, Kind, LinkedPreview, ModalPreview, PickerPreview, Scenario, ENTRIES,
 };
 use newtui::{
     components::settings_panel::SettingsPanel, ratatui_lines, Component, Flow, Key, WidgetOutput,
@@ -38,6 +38,7 @@ pub struct Catalog {
     linked: LinkedPreview,
     fold: FoldPreview,
     picker: PickerPreview,
+    dialer: DialerPreview,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -70,6 +71,7 @@ impl Catalog {
             linked: LinkedPreview::new(options.scenario),
             fold: FoldPreview::new(options.scenario),
             picker: PickerPreview::new(options.scenario),
+            dialer: DialerPreview::new(options.scenario),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -105,6 +107,7 @@ impl Catalog {
         self.linked = LinkedPreview::new(self.scenario);
         self.fold = FoldPreview::new(self.scenario);
         self.picker = PickerPreview::new(self.scenario);
+        self.dialer = DialerPreview::new(self.scenario);
         self.stream.reset();
         self.notice_index = 0;
     }
@@ -239,6 +242,15 @@ impl Catalog {
             }
         }
         if self.focused {
+            if self
+                .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::Dialer)
+            {
+                if let Some(key) = map_key(event) {
+                    self.dialer.handle(key);
+                }
+                return false;
+            }
             if self
                 .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::Picker)
@@ -474,6 +486,12 @@ impl Catalog {
         } else if self.focused
             && self
                 .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::Dialer)
+        {
+            "DIALER   ↑↓ / Tab field · ←→ adjust\nEnter apply both · Esc cancel · F4 restart\nF1 catalog · F2 fixture · F3 theme · Ctrl-C quit"
+        } else if self.focused
+            && self
+                .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::Picker)
         {
             "PICKER   Type to search · ↑↓ browse · ←→ inspect or dial\nTab / Shift-Tab field · Enter apply · Esc collapse or cancel\nF1 catalog · F2 fixture · F4 restart · Ctrl-C quit"
@@ -596,9 +614,11 @@ impl Catalog {
                     Line::from(entry.name),
                     Line::styled(
                         match entry.kind {
-                            Kind::Settings | Kind::LinkedPanes | Kind::FoldList | Kind::Picker => {
-                                "  INTERACTIVE"
-                            }
+                            Kind::Settings
+                            | Kind::LinkedPanes
+                            | Kind::FoldList
+                            | Kind::Picker
+                            | Kind::Dialer => "  INTERACTIVE",
                             Kind::Bsp | Kind::Modal => "  LAYOUT PRIMITIVE",
                             _ => "  DISPLAY WIDGET",
                         },
@@ -691,6 +711,8 @@ impl Catalog {
                 Some(self.linked.status())
             } else if entry.kind == Kind::Picker {
                 Some(self.picker.status())
+            } else if entry.kind == Kind::Dialer {
+                Some(self.dialer.status())
             } else if entry.kind == Kind::Modal {
                 Some(self.modal.status())
             } else if entry.kind == Kind::FoldList {
@@ -890,6 +912,11 @@ impl Catalog {
     }
 
     fn widget_output(&self, entry: &Entry, content: Rect) -> WidgetOutput {
+        if entry.kind == Kind::Dialer {
+            return self
+                .dialer
+                .output(usize::from(content.width), usize::from(content.height));
+        }
         if entry.kind == Kind::Picker {
             return self
                 .picker
@@ -1434,6 +1461,34 @@ mod tests {
 
     fn press(catalog: &mut Catalog, code: KeyCode) -> bool {
         catalog.handle(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[test]
+    fn dialer_focus_keeps_both_drafts_until_apply_or_cancel() {
+        let mut host = Catalog::new(Options {
+            item: Kind::Dialer,
+            width: 72,
+            ..Options::default()
+        });
+        use KeyCode::{Down, Enter, Esc, Left, Right};
+        let mut send = |codes: &[KeyCode]| {
+            for code in codes {
+                assert!(!press(&mut host, *code));
+            }
+            text(&render(&mut host, 150, 44))
+        };
+        let focus = send(&[Enter, Right, Down]);
+        assert!(
+            focus.contains("Spacious") && focus.contains("› Verbosity"),
+            "{focus}"
+        );
+        let applied = send(&[Right, Enter, Left, Esc]);
+        assert!(applied.contains("Applied   wide · normal"), "{applied}");
+        let cancel = send(&[KeyCode::F(4), Left, Esc]);
+        assert!(
+            cancel.contains("Cancelled") && cancel.contains("Comfortable"),
+            "{cancel}"
+        );
     }
 
     #[test]
