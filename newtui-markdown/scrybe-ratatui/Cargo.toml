@@ -1,0 +1,12 @@
+# Temporary Apache-2.0 port of scrybe-ratatui 0.7.0. See ../README.md.
+[package]
+name = "scrybe-ratatui"
+version = "0.7.0-newtui.1"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+scrybe-core = "=0.7.0"
+ratatui = { version = "0.30.2", default-features = false, features = ["unstable-rendered-line-info"] }
+unicode-width = "0.2.2"
