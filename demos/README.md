@@ -44,13 +44,36 @@ if recording fails. The tapes wait for the live catalog before taking a frame.
 The catalog recordings show ordinary chart data, the one-line meter family,
 a narrow viewport, an unavailable backend and a light palette. Still PNGs live in
 `docs/widgets/generated/`; `catalog/catalog.gif` and `catalog/catalog.png`
-are the animated walkthrough. Those overview captures supplement the eleven
+are the animated walkthrough. Those overview captures supplement the
 per-piece behavior demos below. They never substitute for exercising apply,
 cancel, overflow and empty input.
 
 The tapes pin the fixture, palette, font, pixel viewport and key sequence, and
 disable cursor blinking. Inspect every generated frame before replacing a
 documentation image; an empty border is not evidence that a widget rendered.
+
+## Try the Picker
+
+```sh
+cargo run --example demo --features ratatui -- picker
+```
+
+Press **1–6** to switch examples, **F4** to restart or **Ctrl-C** to quit.
+Each number loads a fresh draft. [Watch the tour](picker.gif) or
+[compare all six screens](picker-skins.png).
+
+| Key | Palette | Try it |
+|---|---|---|
+| 1 | Midnight | Move down to Dusk, Tab to Language, type `ru`, then preview Rust. Esc twice cancels. |
+| 2 | Paper | Find Montréal by typing its airport code `yul`. |
+| 3 | Lagoon | Filter From and To independently. Shift+Tab restores the first query. |
+| 4 | Orchid | Browse Language in a 36-column layout. The three summaries stack above one menu. |
+| 5 | Ember | Highlight Studio and press Ctrl-R. The room becomes unavailable and you must choose again. |
+| 6 | Mono | Down skips Deferred. The star and cursor work without color or search. |
+
+The [palette definitions](../examples/support/picker_demo.rs) style the same
+cells the component exposes as text. The [fixtures](../examples/support/picker_scenes.rs)
+supply the choices and handle form-wide keys.
 
 ## What each demo has to show
 
@@ -59,6 +82,7 @@ and the test are describing the same component:
 
 | Demo | Shows |
 |---|---|
+| `picker` | Search Language, preview Rust, collapse and cancel, then apply both selections and a density change together |
 | `settings` | ↑↓ through rows, ←→ dialling a value, an unreachable backend explaining itself, a door that does not dial, Esc leaving without applying |
 | `sparkline` | a full history scrolling through repeated rises and falls, then a brief width change and pause/single step |
 | `butterfly` | a live compact meter above a long mirrored history, with independent TX/RX wings and matching numeric rates |
