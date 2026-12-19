@@ -2,6 +2,7 @@
 #[path = "../../examples/support/fixtures.rs"]
 pub mod fixtures;
 
+pub mod live;
 pub mod options;
 mod palette;
 mod recursive_accordion;
@@ -46,6 +47,7 @@ pub struct Catalog {
     accordion: AccordionPreview,
     recursive: recursive_accordion::Demo,
     recursive_open: bool,
+    live: Option<live::Demo>,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -84,6 +86,9 @@ impl Catalog {
             accordion: AccordionPreview::new(options.scenario),
             recursive: recursive_accordion::Demo::new(),
             recursive_open: options.recursive,
+            live: options
+                .live
+                .map(|layout| live::Demo::new(layout, options.theme)),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -139,6 +144,9 @@ impl Catalog {
 
     /// Called by the terminal host's deadline, never by render or key decoding.
     pub fn advance(&mut self, ticks: usize) -> bool {
+        if let Some(demo) = &mut self.live {
+            return demo.advance(ticks);
+        }
         if self.recursive_open {
             return self.recursive.advance(ticks);
         }
@@ -195,6 +203,14 @@ impl Catalog {
         if event.code == KeyCode::Char('c') && event.modifiers.contains(KeyModifiers::CONTROL) {
             return true;
         }
+        if let Some(demo) = &mut self.live {
+            if event.code == KeyCode::F(1) {
+                self.live = None;
+            } else {
+                demo.handle(event);
+            }
+            return false;
+        }
         if self.recursive_open {
             match event.code {
                 KeyCode::F(1) => self.recursive_open = false,
@@ -238,6 +254,16 @@ impl Catalog {
             return false;
         }
         match event.code {
+            KeyCode::Char('l')
+                if event.modifiers.is_empty()
+                    && self
+                        .selected_entry()
+                        .is_some_and(|e| e.kind == Kind::Accordion) =>
+            {
+                self.focused = false;
+                self.live = Some(live::Demo::new(live::Definition::session(), self.theme));
+                return false;
+            }
             KeyCode::Char('c')
                 if event.modifiers.is_empty()
                     && self
@@ -504,6 +530,10 @@ impl Catalog {
 
     /// Draw the same host that is used for live browsing and recorded screenshots.
     pub fn render(&mut self, frame: &mut Frame<'_>) {
+        if let Some(demo) = &mut self.live {
+            demo.draw(frame);
+            return;
+        }
         if self.recursive_open {
             self.recursive.draw(frame);
             return;
@@ -583,7 +613,7 @@ impl Catalog {
                 .selected_entry()
                 .is_some_and(|e| e.kind == Kind::Accordion)
         {
-            "ACCORDION   Tab header · ↑↓ scroll · Enter fold · End follow\nc recursive demo · d deployment · i enter child · Esc back\n. step · p pause · r replay · F1 catalog"
+            "ACCORDION   Tab header · ↑↓ scroll · Enter fold · End follow\nc recursive demo · l live session · d deploy · i child · Esc back\n. step · p pause · r replay · F1 catalog"
         } else if self.focused
             && self
                 .selected_entry()
