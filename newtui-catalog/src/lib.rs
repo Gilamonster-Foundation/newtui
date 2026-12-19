@@ -7,7 +7,7 @@ mod palette;
 
 use fixtures::{
     notice_text, settings_seed, BspPreview, DemoStream, DiffPreview, Entry, FoldPreview, Kind,
-    LinkedPreview, ModalPreview, Scenario, ENTRIES,
+    LinkedPreview, ModalPreview, PickerPreview, Scenario, ENTRIES,
 };
 use newtui::{
     components::settings_panel::SettingsPanel, ratatui_lines, Component, Flow, Key, WidgetOutput,
@@ -37,6 +37,7 @@ pub struct Catalog {
     modal: ModalPreview,
     linked: LinkedPreview,
     fold: FoldPreview,
+    picker: PickerPreview,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -68,6 +69,7 @@ impl Catalog {
             modal: ModalPreview::new(options.scenario),
             linked: LinkedPreview::new(options.scenario),
             fold: FoldPreview::new(options.scenario),
+            picker: PickerPreview::new(options.scenario),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -102,6 +104,7 @@ impl Catalog {
         self.modal = ModalPreview::new(self.scenario);
         self.linked = LinkedPreview::new(self.scenario);
         self.fold = FoldPreview::new(self.scenario);
+        self.picker = PickerPreview::new(self.scenario);
         self.stream.reset();
         self.notice_index = 0;
     }
@@ -236,6 +239,15 @@ impl Catalog {
             }
         }
         if self.focused {
+            if self
+                .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::Picker)
+            {
+                if let Some(key) = map_key(event) {
+                    self.picker.handle(key);
+                }
+                return false;
+            }
             if self
                 .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::Settings)
@@ -462,6 +474,12 @@ impl Catalog {
         } else if self.focused
             && self
                 .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::Picker)
+        {
+            "PICKER   Type to search · ↑↓ browse · ←→ inspect or dial\nTab / Shift-Tab field · Enter apply · Esc collapse or cancel\nF1 catalog · F2 fixture · F4 restart · Ctrl-C quit"
+        } else if self.focused
+            && self
+                .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::Diff)
         {
             "DIFF ↑↓ rows · Shift-←→ columns · ←→ size\ng layout · e context · n notice · F1 catalog\nF2 fixture · F3 theme · F4 reset · Ctrl-C quit"
@@ -578,7 +596,9 @@ impl Catalog {
                     Line::from(entry.name),
                     Line::styled(
                         match entry.kind {
-                            Kind::Settings | Kind::LinkedPanes | Kind::FoldList => "  INTERACTIVE",
+                            Kind::Settings | Kind::LinkedPanes | Kind::FoldList | Kind::Picker => {
+                                "  INTERACTIVE"
+                            }
                             Kind::Bsp | Kind::Modal => "  LAYOUT PRIMITIVE",
                             _ => "  DISPLAY WIDGET",
                         },
@@ -669,6 +689,8 @@ impl Catalog {
             let output = self.widget_output(entry, content);
             notice = if entry.kind == Kind::LinkedPanes {
                 Some(self.linked.status())
+            } else if entry.kind == Kind::Picker {
+                Some(self.picker.status())
             } else if entry.kind == Kind::Modal {
                 Some(self.modal.status())
             } else if entry.kind == Kind::FoldList {
@@ -868,6 +890,11 @@ impl Catalog {
     }
 
     fn widget_output(&self, entry: &Entry, content: Rect) -> WidgetOutput {
+        if entry.kind == Kind::Picker {
+            return self
+                .picker
+                .output(usize::from(content.width), usize::from(content.height));
+        }
         if self.animated && entry.kind.supports_stream() && entry.kind != Kind::Bsp {
             entry.kind.stream_output(
                 self.scenario,
@@ -1407,6 +1434,60 @@ mod tests {
 
     fn press(catalog: &mut Catalog, code: KeyCode) -> bool {
         catalog.handle(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[test]
+    fn picker_keys_edit_independent_drafts_and_only_the_host_applies() {
+        let mut host = Catalog::new(Options {
+            item: Kind::Picker,
+            width: 88,
+            ..Options::default()
+        });
+        press(&mut host, KeyCode::Enter);
+        let mut send = |codes: &[KeyCode]| {
+            for code in codes {
+                assert!(!press(&mut host, *code));
+            }
+            text(&render(&mut host, 150, 44))
+        };
+        use KeyCode::{BackTab, Char, Down, Enter, Esc, Right, Tab};
+        let first = send(&[Down, Char('u'), Tab]);
+        assert!(
+            first.contains("Theme Dusk") && first.contains("› Language"),
+            "{first}"
+        );
+        let second = send(&[Char('r'), Char('u'), Down]);
+        assert!(
+            second.contains("Rust") && second.contains(".rs") && second.contains("/ ru"),
+            "{second}"
+        );
+        let back = send(&[BackTab]);
+        assert!(
+            back.contains("/ u") && back.contains("Language Rust"),
+            "{back}"
+        );
+        let bad = send(&[Char('x'), Tab, Enter]);
+        assert!(
+            bad.contains("No matches") && !bad.contains("Applied"),
+            "{bad}"
+        );
+        let collapsed = send(&[Esc]);
+        assert!(collapsed.contains("Esc cancel") && !collapsed.contains("Cancelled"));
+        let cancel = send(&[Esc]);
+        assert!(
+            cancel.contains("Cancelled")
+                && cancel.contains("Theme Solar")
+                && cancel.contains("Language Ruby"),
+            "{cancel}"
+        );
+        let apply = send(&[KeyCode::F(4), Down, Tab, Down, Tab, Right, Enter]);
+        assert!(
+            apply.contains("Applied")
+                && apply.contains("dusk")
+                && apply.contains("rs")
+                && apply.contains("wide"),
+            "{apply}"
+        );
     }
 
     fn render(catalog: &mut Catalog, width: u16, height: u16) -> Buffer {
@@ -2004,6 +2085,12 @@ mod tests {
         assert_eq!((catalog.scenario, catalog.width), (Scenario::Narrow, 8));
         press(&mut catalog, KeyCode::Char('t'));
         assert_eq!(catalog.theme, Theme::Light);
+        // Exercise single-Esc dismissal on the fold list even as new entries
+        // are appended. Picker has a separate two-stage dismissal test.
+        catalog.selected = ENTRIES
+            .iter()
+            .position(|e| e.kind == Kind::FoldList)
+            .unwrap();
         press(&mut catalog, KeyCode::Char('r'));
         press(&mut catalog, KeyCode::Enter);
         press(&mut catalog, KeyCode::Left);

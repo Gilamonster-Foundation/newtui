@@ -6,12 +6,17 @@ use std::time::Instant;
 #[allow(dead_code)]
 #[path = "support/fixtures.rs"]
 mod fixtures;
+#[path = "support/picker_demo.rs"]
+mod picker_demo;
+#[path = "support/picker_scenes.rs"]
+mod picker_scenes;
 use fixtures::{
     notice_text, settings_seed, BspPreview, DemoStream, DiffPreview, FoldPreview,
     Kind as WidgetKind, LinkedPreview, ModalPreview, Scenario, TickClock,
 };
 use newtui::components::settings_panel::SettingsPanel;
 use newtui::{ratatui_lines, Component, Flow, Key, Tone, View, WidgetOutput};
+use picker_demo::PickerDemo;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -60,6 +65,7 @@ fn run(terminal: &mut DefaultTerminal, demo: &mut Demo) -> io::Result<()> {
 
 enum Demo {
     Settings(SettingsDemo),
+    Picker(Box<PickerDemo>),
     Widget(Box<WidgetDemo>),
 }
 
@@ -67,12 +73,13 @@ impl Demo {
     fn advance(&mut self, ticks: usize) -> bool {
         match self {
             Self::Widget(demo) => demo.advance(ticks),
-            Self::Settings(_) => false,
+            Self::Settings(_) | Self::Picker(_) => false,
         }
     }
     fn named(name: &str) -> Option<Self> {
         match WidgetKind::from_name(name)? {
             WidgetKind::Settings => Some(Self::Settings(SettingsDemo::new())),
+            WidgetKind::Picker => Some(Self::Picker(Box::default())),
             kind => Some(Self::Widget(Box::new(WidgetDemo::new(
                 kind,
                 kind.demo_widths(),
@@ -83,6 +90,7 @@ impl Demo {
     fn render(&mut self, frame: &mut Frame<'_>) {
         match self {
             Self::Settings(demo) => demo.render(frame),
+            Self::Picker(demo) => demo.render(frame),
             Self::Widget(demo) => demo.render(frame),
         }
     }
@@ -91,6 +99,11 @@ impl Demo {
     fn handle(&mut self, event: KeyEvent) -> bool {
         match self {
             Self::Settings(demo) => demo.handle(event),
+            Self::Picker(demo) if event.code == KeyCode::F(4) => {
+                demo.reset();
+                false
+            }
+            Self::Picker(demo) => map_key(event).is_some_and(|key| demo.handle(key)),
             Self::Widget(demo) => demo.handle(event),
         }
     }
@@ -577,6 +590,46 @@ impl WidgetDemo {
 pub(crate) fn assert_recorded_demos_render_content() {
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
+
+    let mut picker = Demo::named("picker").unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(96, 19)).unwrap();
+    let mut press_picker = |key| {
+        assert!(!picker.handle(KeyEvent::new(key, KeyModifiers::NONE)));
+        terminal.draw(|frame| picker.render(frame)).unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|c| c.symbol())
+            .collect::<String>()
+    };
+    for (key, title, content) in [
+        ('2', "Paper", "Lisbon"),
+        ('3', "Lagoon", "From"),
+        ('4', "Orchid", "Language"),
+        ('5', "Ember", "Studio"),
+        ('6', "Mono", "Priority"),
+        ('1', "Midnight", "Theme"),
+    ] {
+        let text = press_picker(KeyCode::Char(key));
+        assert!(
+            text.contains(title) && text.contains(content),
+            "{title} missing from {text}"
+        );
+    }
+    for (key, expected) in [
+        (KeyCode::Down, "dusk"),
+        (KeyCode::Tab, "Language"),
+        (KeyCode::Down, "Rust · .rs"),
+        (KeyCode::Esc, "Esc cancel"),
+        (KeyCode::Esc, "Cancelled"),
+        (KeyCode::F(4), "Preview"),
+        (KeyCode::Enter, "Applied"),
+    ] {
+        let text = press_picker(key);
+        assert!(text.contains(expected), "{expected} missing from {text}");
+    }
 
     for name in [
         "sparkline",

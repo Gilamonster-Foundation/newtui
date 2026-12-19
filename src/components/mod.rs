@@ -6,4 +6,5 @@
 
 pub mod fold_list;
 pub mod linked_panes;
+pub mod picker;
 pub mod settings_panel;

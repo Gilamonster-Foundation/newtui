@@ -58,6 +58,30 @@ struct Mutation {
 /// several, when there is more than one way to break the thing it holds.
 const MUTATIONS: &[Mutation] = &[
     Mutation {
+        defect: "filtering away every match hides the retained picker draft from exploration",
+        file: "src/components/picker/presentation.rs",
+        from: "self.draft.as_deref(),",
+        to: "self.candidate_id(),",
+        expect_red: "hidden_drafts_and_offscreen_catalog_data_are_fingerprinted",
+        cargo_args: &["--test", "picker"],
+    },
+    Mutation {
+        defect: "refresh silently accepts a replacement for a missing picker candidate",
+        file: "src/components/picker/mod.rs",
+        from: "self.draft = None;",
+        to: "self.draft = self.catalog.choices().first().map(|c| c.id.clone());",
+        expect_red: "refresh_never_accepts_a_new_occupant_of_the_old_index",
+        cargo_args: &["--test", "picker"],
+    },
+    Mutation {
+        defect: "the second Esc applies the picker instead of cancelling",
+        file: "src/components/picker/presentation.rs",
+        from: "return Flow::Close(false);",
+        to: "return Flow::Close(true);",
+        expect_red: "bounded_search_and_navigation_exhaust_the_reachable_graph",
+        cargo_args: &["--test", "picker"],
+    },
+    Mutation {
         defect: "the linked host paints an empty counterpart anchor as an actual source row",
         file: "examples/support/linked.rs",
         from: "MappedLocation::Boundary(_) => None,",
