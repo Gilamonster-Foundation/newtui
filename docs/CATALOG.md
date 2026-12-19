@@ -179,6 +179,16 @@ reorders, live transitions, manual choices and zero-height viewports.
 Run `just catalog --item accordion --width 72 --animate` and press Enter to
 explore. The [standalone demo](../demos/README.md#try-the-accordion) also supports mouse clicks.
 
+### Recursive Accordion
+
+Press `c` on Accordion in the live catalog or run
+`just catalog --item recursive_accordion`. The [host](../newtui-catalog/src/recursive_accordion/tree.rs)
+gives each nested list its own viewport and sends Escape to the deepest
+focused child first. Fold Deployment and reopen it to see the same form
+draft, document tab and edits. Telemetry keeps updating independently.
+
+[Controls](../demos/README.md#try-the-recursive-accordion) · [Tape](../demos/recursive_accordion.tape) · [GIF](../demos/recursive_accordion.gif) · [Animated PNG](../demos/recursive_accordion.png)
+
 <!-- component: doc_tabs -->
 ## `doc_tabs` — document tabs
 
