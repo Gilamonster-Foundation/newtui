@@ -1,0 +1,8 @@
+version: 1
+banner: on_reach
+history:
+  source: events
+  window_percent: 40
+  preview_rows: 3
+above_input: steps
+input: draft
