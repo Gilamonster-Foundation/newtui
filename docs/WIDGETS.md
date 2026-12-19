@@ -6,6 +6,7 @@ collected into a reusable Rust library.
 **Available in newtui:** the settings panel; sparkline, butterfly, butterfly history,
 heat meter, gauge, bar, core grid, plan checklist and diff display; linked pane navigation;
 [searchable pickers](CATALOG.md#picker--search-and-preview-a-single-choice),
+[compound forms](CATALOG.md#compound_picker--confirm-a-selection-across-fields),
 [inline dials](CATALOG.md#dialer--step-through-ordered-choices), folding output frames,
 ratio BSP panel geometry; the modal height policy; the optional
 ratatui adapter; Python bindings; and the
