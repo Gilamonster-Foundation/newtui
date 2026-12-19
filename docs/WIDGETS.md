@@ -6,6 +6,7 @@ collected into a reusable Rust library.
 **Available in newtui:** the settings panel; sparkline, butterfly, butterfly history,
 heat meter, gauge, bar, core grid, plan checklist and diff display; linked pane navigation;
 [searchable pickers](CATALOG.md#picker--search-and-preview-a-single-choice),
+[live summaries](CATALOG.md#accordion--live-summaries),
 [document tabs](CATALOG.md#doc_tabs--document-tabs),
 [compound forms](CATALOG.md#compound_picker--confirm-a-selection-across-fields),
 [inline dials](CATALOG.md#dialer--step-through-ordered-choices), folding output frames,
@@ -21,6 +22,19 @@ deep inventory of what the crate actually ships today, with per-component
 acceptance properties and runnable examples, see the [component, widget, and layout
 catalogue](CATALOG.md); for how components and widgets are both tested, the
 [testing model](testing-model.md).
+
+## Accordion
+
+[`newtui::components::accordion::Accordion`](../src/components/accordion/mod.rs)
+keeps a separate reading position for each job. Live work can open and fold
+automatically while the reader keeps a failure open. The component and row
+projection have no dependencies. Enable `ratatui` for `Accordion::draw`.
+
+![Reading a failure while packaging finishes and opening nested host results](../demos/accordion.gif)
+
+Run `just catalog --item accordion --width 72 --animate`, press Enter and
+scroll. Press **d** for a deployment and **i** to enter the per-host results.
+See the [example and controls](../demos/README.md#try-the-accordion).
 
 ## Document tabs
 

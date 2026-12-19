@@ -1339,6 +1339,7 @@ name = "newtui-catalog"
 version = "0.1.0"
 dependencies = [
  "newtui",
+ "newtui-markdown",
  "ratatui",
 ]
 

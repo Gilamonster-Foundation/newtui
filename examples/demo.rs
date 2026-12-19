@@ -3,6 +3,8 @@ use std::time::Instant;
 
 // Both hosts use one registry and the same fixed inputs. The library itself
 // never acquires a dependency on its catalog executable.
+#[path = "support/accordion_demo.rs"]
+mod accordion_demo;
 #[path = "support/compound_demo.rs"]
 mod compound_demo;
 #[path = "support/dialer_demo.rs"]
@@ -38,7 +40,17 @@ fn main() -> io::Result<()> {
     });
 
     let mut terminal = ratatui::init();
-    let result = run(&mut terminal, &mut demo);
+    let result = if matches!(demo, Demo::Accordion(_)) {
+        use ratatui::crossterm::{
+            event::{DisableMouseCapture, EnableMouseCapture},
+            execute,
+        };
+        let result =
+            execute!(io::stdout(), EnableMouseCapture).and_then(|()| run(&mut terminal, &mut demo));
+        result.and(execute!(io::stdout(), DisableMouseCapture))
+    } else {
+        run(&mut terminal, &mut demo)
+    };
     ratatui::restore();
     result
 }
@@ -60,6 +72,14 @@ fn run(terminal: &mut DefaultTerminal, demo: &mut Demo) -> io::Result<()> {
                     }
                     dirty = true;
                 }
+                Event::Mouse(mouse)
+                    if mouse.kind == event::MouseEventKind::Down(event::MouseButton::Left) =>
+                {
+                    if let Demo::Accordion(example) = demo {
+                        example.click(mouse.column, mouse.row);
+                        dirty = true;
+                    }
+                }
                 Event::Resize(_, _) => dirty = true,
                 _ => {}
             }
@@ -68,6 +88,7 @@ fn run(terminal: &mut DefaultTerminal, demo: &mut Demo) -> io::Result<()> {
 }
 
 enum Demo {
+    Accordion(Box<accordion_demo::AccordionDemo>),
     Settings(SettingsDemo),
     Documents(fixtures::Documents),
     Dialer(dialer_demo::DialerDemo),
@@ -79,6 +100,7 @@ enum Demo {
 impl Demo {
     fn advance(&mut self, ticks: usize) -> bool {
         match self {
+            Self::Accordion(demo) => demo.advance(ticks),
             Self::Widget(demo) => demo.advance(ticks),
             Self::Documents(_)
             | Self::Settings(_)
@@ -89,6 +111,7 @@ impl Demo {
     }
     fn named(name: &str) -> Option<Self> {
         match WidgetKind::from_name(name)? {
+            WidgetKind::Accordion => Some(Self::Accordion(Box::default())),
             WidgetKind::DocTabs => Some(Self::Documents(fixtures::Documents::new(
                 fixtures::Scenario::Normal,
             ))),
@@ -105,6 +128,7 @@ impl Demo {
 
     fn render(&mut self, frame: &mut Frame<'_>) {
         match self {
+            Self::Accordion(demo) => demo.render(frame),
             Self::Documents(demo) => {
                 let a = frame.area();
                 let output = demo.output(a.width.into(), a.height.into());
@@ -128,6 +152,7 @@ impl Demo {
     /// `true` means the recorder host should exit, not that a component applied.
     fn handle(&mut self, event: KeyEvent) -> bool {
         match self {
+            Self::Accordion(demo) => demo.handle(map_key(event).unwrap_or(Key::Other)),
             Self::Documents(demo) => demo.handle(map_key(event).unwrap_or(Key::Other)),
             Self::Settings(demo) => demo.handle(event),
             Self::Dialer(demo) => map_key(event).is_some_and(|key| demo.handle(key)),
@@ -624,6 +649,28 @@ pub(crate) fn assert_recorded_demos_render_content() {
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
+    let mut accordion = Demo::named("accordion").unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(92, 24)).unwrap();
+    for (code, expected) in [
+        (KeyCode::Down, "rows 2–5 of 7"),
+        (KeyCode::Char('d'), "Deployment log"),
+        (KeyCode::Char('i'), "Host results"),
+        (KeyCode::Tab, "Amsterdam"),
+        (KeyCode::Enter, "Readiness probe timed out"),
+        (KeyCode::Esc, "i enters host results"),
+        (KeyCode::Char('n'), "34 columns"),
+    ] {
+        assert!(!accordion.handle(KeyEvent::new(code, KeyModifiers::NONE)));
+        terminal.draw(|frame| accordion.render(frame)).unwrap();
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect();
+        assert!(text.contains(expected), "{expected} missing");
+    }
     let mut form = Demo::named("compound_picker").unwrap();
     let mut screen = Terminal::new(TestBackend::new(96, 20)).unwrap();
     for (code, expected) in [

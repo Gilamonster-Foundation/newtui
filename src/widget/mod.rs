@@ -94,7 +94,7 @@ fn fit(text: &str, width: usize) -> String {
         .collect()
 }
 
-fn fitted_line(runs: Vec<Run>, width: usize) -> WidgetLine {
+pub(crate) fn fitted_line(runs: Vec<Run>, width: usize) -> WidgetLine {
     let mut remaining = width;
     let mut fitted = Vec::with_capacity(runs.len() + 1);
     for run in runs {

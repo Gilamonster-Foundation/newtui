@@ -1,5 +1,8 @@
 //! Deterministic, host-owned samples shared by the named demos and live catalog.
 
+#[path = "accordion.rs"]
+mod accordion;
+pub use accordion::AccordionPreview;
 #[path = "bsp.rs"]
 mod bsp;
 pub use bsp::BspPreview;
@@ -68,6 +71,7 @@ pub enum Kind {
     Dialer,
     CompoundPicker,
     DocTabs,
+    Accordion,
 }
 
 /// The registry intentionally names only shipped library exports.
@@ -199,6 +203,13 @@ pub const ENTRIES: &[Entry] = &[
         data: "Ordered IDs, labels, modes and unsaved or stale flags. The host owns the text.",
         kind: Kind::DocTabs,
     },
+    Entry {
+        id: "accordion",
+        name: "Accordion",
+        description: "Follow live jobs or press c for a recursive Accordion with a form, Markdown and charts.",
+        data: "Ordered job IDs, summaries, status labels and host-owned detail ranges.",
+        kind: Kind::Accordion,
+    },
 ];
 
 /// Bounded, reproducible input domains; no clocks or metric collectors.
@@ -250,6 +261,7 @@ impl Scenario {
         match (self, kind) {
             (_, Kind::Picker) => "Type to search. Tab changes fields. Enter applies the complete draft.",
             (_, Kind::Dialer) => "Use left and right to adjust, up and down to change rows. Enter applies both drafts.",
+            (_, Kind::Accordion) => "Enter to explore. Press . to step time or d for a deployment.",
             (_, Kind::DocTabs) => "Enter to explore. Ctrl-W asks before closing a dirty tab.",
             (_, Kind::CompoundPicker) => "Tab moves focus. Ctrl-G switches between Pair and Region → Zone.",
             (Self::Empty, Kind::FoldList) => "Nothing is retained; no frame or selection is invented.",
@@ -346,6 +358,7 @@ impl Kind {
             Self::Dialer => "dialer",
             Self::CompoundPicker => "compound picker",
             Self::DocTabs => "document tabs",
+            Self::Accordion => "accordion",
         }
     }
 
@@ -401,6 +414,7 @@ impl Kind {
             Self::Settings => return None,
             Self::Picker => PickerPreview::new(scenario).output(width, 10),
             Self::Dialer => DialerPreview::new(scenario).output(width, 2),
+            Self::Accordion => AccordionPreview::new(scenario).output(width),
             Self::DocTabs => Documents::new(scenario).output(width, 6),
             Self::CompoundPicker => CompoundPreview::new(scenario).output(width, 10),
             Self::ButterflyHistory => {

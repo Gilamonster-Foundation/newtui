@@ -25,6 +25,9 @@ for tape in "${tapes[@]}"; do
   if [[ "$tape" == demos/doc_tabs.tape ]]; then
     capture_build doc_tabs -p newtui-markdown --example doc_tabs
     export NEWTUI_DOC_TABS_BIN="$capture_bin"
+  elif [[ "$tape" == demos/recursive_accordion.tape ]]; then
+    capture_build newtui-catalog -p newtui-catalog
+    export NEWTUI_CATALOG_BIN="$capture_bin"
   fi
 done
 capture_record "${tapes[@]}"

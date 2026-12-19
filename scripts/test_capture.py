@@ -26,8 +26,9 @@ root = Path(os.environ["CAPTURE_TEST_ROOT"])
 with (root / "calls.jsonl").open("a") as log:
     log.write(json.dumps([tool, args]) + "\n")
 if tool == "cargo":
-    message = {"reason": "compiler-artifact", "target": {"name": "demo"},
-               "executable": str(root / "build with spaces" / "actual-demo")}
+    target = "newtui-catalog" if "newtui-catalog" in args else "demo"
+    message = {"reason": "compiler-artifact", "target": {"name": target},
+               "executable": str(root / "build with spaces" / ("actual-" + target))}
     print(json.dumps(message))
     if os.environ.get("AMBIGUOUS_BINARY"):
         print(json.dumps(message))
@@ -40,6 +41,8 @@ elif tool == "selected-vhs":
         assert os.environ["COLORTERM"] == "truecolor"
         assert os.environ["NEWTUI_DEMO_BIN"] == str(root / "build with spaces" / "actual-demo")
         name = Path(args[0]).stem
+        if name == "recursive_accordion":
+            assert os.environ["NEWTUI_CATALOG_BIN"] == str(root / "build with spaces" / "actual-newtui-catalog")
         if name != os.environ.get("MISSING_TAPE"):
             Path(f"demos/{name}.gif").write_text(f"fresh gif {name}")
 elif tool == "ffprobe":
@@ -117,6 +120,13 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual((self.root / "demos/a.gif").read_text(), "fresh gif a")
         self.assertEqual((self.root / "demos/b.gif").read_text(), "prior capture")
         self.assertFalse((self.root / "demos/captures/b.md").exists())
+
+    def test_recursive_accordion_records_the_catalog_executable(self):
+        name = "recursive_accordion"
+        (self.root / "demos" / f"{name}.tape").write_text(f"Output demos/{name}.gif\n")
+        result = self.capture(name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "demos" / f"{name}.png").is_file())
 
     def test_missing_fresh_output_cannot_be_hidden_by_an_old_recording(self):
         result = self.capture(MISSING_TAPE="b")

@@ -120,6 +120,39 @@ pub fn thumb(total: usize, window: usize, offset: usize) -> Option<Range<usize>>
 }
 
 impl FoldList {
+    // An Accordion has already decided which bodies are open. A folded
+    // frame contributes just a header, with its count drawn inside it.
+    pub(super) fn from_windows(
+        limits: FoldLimits,
+        windows: impl Iterator<Item = (usize, usize)>,
+        selected: usize,
+        top: usize,
+    ) -> Self {
+        let items = windows
+            .map(|(rows, offset)| Item {
+                rows,
+                offset,
+                expanded: rows > 0,
+                live: false,
+            })
+            .collect();
+        Self {
+            items,
+            selected,
+            top,
+            limits,
+        }
+    }
+
+    // Preserve a header's screen row through a geometry change, clamping
+    // only as needed to keep the selected frame and viewport in bounds.
+    pub(super) fn anchor(&mut self, row: Option<usize>) {
+        if let Some(row) = row {
+            self.top = self.start(self.selected).saturating_sub(row);
+        }
+        self.keep_visible();
+    }
+
     /// Finished items with the given body row counts, the first one selected.
     #[must_use]
     pub fn new(rows: impl IntoIterator<Item = usize>, limits: FoldLimits) -> Self {
@@ -398,7 +431,7 @@ impl FoldList {
         body.saturating_add(1)
     }
 
-    fn start(&self, index: usize) -> usize {
+    pub(super) fn start(&self, index: usize) -> usize {
         (0..index).fold(0usize, |sum, at| sum.saturating_add(self.frame(at)))
     }
 
@@ -462,7 +495,7 @@ impl FoldList {
     }
 
     /// Move the selection a viewport of rows, and always at least one item.
-    fn page(&mut self, forward: bool) {
+    pub(super) fn page(&mut self, forward: bool) {
         let start = self.start(self.selected);
         let target = if forward {
             start.saturating_add(self.capacity())
