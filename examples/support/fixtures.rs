@@ -9,6 +9,9 @@ pub use modal::ModalPreview;
 #[path = "fold.rs"]
 mod fold;
 pub use fold::FoldPreview;
+#[path = "picker.rs"]
+pub mod picker;
+pub use picker::PickerPreview;
 #[path = "linked.rs"]
 mod linked;
 pub use linked::LinkedPreview;
@@ -52,6 +55,7 @@ pub enum Kind {
     Modal,
     LinkedPanes,
     FoldList,
+    Picker,
 }
 
 /// The registry intentionally names only shipped library exports.
@@ -155,6 +159,13 @@ pub const ENTRIES: &[Entry] = &[
         data: "Titles, body rows and row budgets. Folds, windows and both scrollbars stay in the component.",
         kind: Kind::FoldList,
     },
+    Entry {
+        id: "picker",
+        name: "Picker",
+        description: "Search grouped choices and preview a draft across fields.",
+        data: "Field definitions, ordered catalogs and current choice IDs.",
+        kind: Kind::Picker,
+    },
 ];
 
 /// Bounded, reproducible input domains; no clocks or metric collectors.
@@ -204,6 +215,7 @@ impl Scenario {
 
     pub fn note(self, kind: Kind) -> &'static str {
         match (self, kind) {
+            (_, Kind::Picker) => "Type to search. Tab changes fields. Enter applies the complete draft.",
             (Self::Empty, Kind::FoldList) => "Nothing is retained; no frame or selection is invented.",
             (Self::Error, Kind::FoldList) => "An expired body keeps its frame and shows no row.",
             (_, Kind::FoldList) => "> selected, + folded, - unfolded. The inner bar is a frame's window; the outer bar is the list.",
@@ -294,6 +306,7 @@ impl Kind {
             Self::Modal => "modal size",
             Self::LinkedPanes => "linked panes",
             Self::FoldList => "tool output",
+            Self::Picker => "picker",
         }
     }
 
@@ -347,6 +360,7 @@ impl Kind {
         };
         Some(match self {
             Self::Settings => return None,
+            Self::Picker => PickerPreview::new(scenario).output(width, 10),
             Self::ButterflyHistory => {
                 let history = DemoStream::default().histories();
                 let (tx, rx): (&[f64], &[f64]) = match scenario {
