@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "banner": "scroll",
+  "history": {
+    "source": "hosts",
+    "window_percent": 40,
+    "preview_rows": 3
+  },
+  "above_input": null,
+  "input": "filter"
+}
