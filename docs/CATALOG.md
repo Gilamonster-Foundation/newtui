@@ -110,6 +110,76 @@ the requested and granted heights are shown inside the modal and below it. The
 host has no pointer, so `To` is not reachable from the catalog. No Python
 binding is claimed for this Rust primitive.
 
+<!-- component: compound_picker -->
+## `compound_picker` — confirm a selection across fields
+
+<!-- demo: compound_picker = compound_picker -->
+[Tape](../demos/compound_picker.tape) · [GIF](../demos/compound_picker.gif) · [Animated PNG](../demos/compound_picker.png)
+
+Give the root an ordered tree of existing `PickerSpec` and `DialerSpec`
+values. Nest another `CompoundSpec` to add an inline group. The parent
+owns navigation, validation and the only decision. Fields can share an
+ordered catalog while keeping independent queries, windows and drafts.
+
+```rust
+use newtui::{Component, Flow, Key};
+use newtui::components::compound_picker::{
+    Catalogs, CompoundPicker, CompoundResult, CompoundSpec, FieldSpec, Selections,
+};
+use newtui::components::dialer::DialerSpec;
+use newtui::components::picker::{PickerCatalog, PickerChoice, PickerSpec};
+
+let spec = CompoundSpec::new("pair", "Pair", vec![
+    PickerSpec::new("lead", "Lead", "leads").into(),
+    PickerSpec::new("helper", "Sidekick", "helpers").into(),
+    FieldSpec::from(DialerSpec::new("effort", "Effort", "levels"))
+        .visible_when("lead", "orion"),
+]);
+let choices = |rows: &[(&str, &str)]| {
+    PickerCatalog::new(rows.iter().map(|&(id, label)| PickerChoice::new(id, label))).unwrap()
+};
+let catalogs = Catalogs::from([
+    ("leads".into(), choices(&[("atlas", "Atlas"), ("orion", "Orion")])),
+    ("helpers".into(), choices(&[("swift", "Swift"), ("finch", "Finch"), ("wren", "Wren")])),
+    ("levels".into(), choices(&[("low", "Low"), ("mid", "Medium"), ("high", "High")])),
+]);
+let initial = Selections::from([
+    ("lead".into(), "orion".into()),
+    ("helper".into(), "swift".into()),
+    ("effort".into(), "mid".into()),
+]);
+let mut form = CompoundPicker::new(spec, catalogs, initial).unwrap();
+for key in [Key::Tab, Key::Down, Key::Tab, Key::Right] {
+    assert_eq!(form.handle(key), Flow::Stay);
+    assert_eq!(form.result(), None);
+}
+let preview = form.draft();
+assert_eq!(preview["helper"], "finch");
+assert_eq!(preview["effort"], "high");
+assert_eq!(form.handle(Key::Enter), Flow::Close(true));
+assert_eq!(form.result(), Some(&CompoundResult::Accepted(preview)));
+```
+
+Field IDs must be unique across the tree. Catalogs check choice IDs locally.
+The constructor rejects unknown references and dependency cycles, including
+a group gated by one of its descendants. `visible_when` and `enabled_when`
+both exclude inactive subtrees from traversal, dependencies and results.
+`source_by` replaces a fixed catalog name with a map from a driver's choice
+IDs to catalog names. A missing case leaves the field unresolved. When a
+source changes or `refresh` replaces a catalog, a lost or disabled ID needs
+explicit reselection. The host can read `active_path`, `actions`, `draft`
+and `problem` without inspecting the display.
+
+Enter opens a group or confirms every active leaf. An incomplete draft
+moves focus to the first problem in dependency order. An empty form cannot
+apply. Esc collapses a menu, backs out one group or cancels at the root.
+The host owns persistence and conflict handling after acceptance.
+
+Run `just catalog --item compound_picker --width 88` and press Enter.
+**Ctrl-G** switches between the [two definitions](../examples/support/compound.rs).
+Use `plain_text(width, height)` for a terminal-free preview or pass
+`output(width, height)` to `ratatui_lines` with the optional ratatui feature.
+
 <!-- component: picker -->
 ## `picker` — search and preview a single choice
 

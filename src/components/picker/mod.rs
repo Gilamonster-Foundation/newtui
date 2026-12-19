@@ -179,11 +179,30 @@ impl Picker {
 
     /// Replace the resolved choices. A missing or disabled draft stays
     /// unresolved until an explicit arrow, even if the same ID returns.
+    ///
+    /// A disabled reason from an earlier catalog must also disappear when
+    /// the host restores the choice, as in the dependent fields in #57.
+    ///
+    /// ```
+    /// use newtui::components::picker::{Picker, PickerCatalog, PickerChoice, PickerSpec};
+    /// let zone = PickerChoice::new("a", "Zone A");
+    /// let mut blocked = zone.clone();
+    /// blocked.disabled = Some("closed".into());
+    /// let mut field = Picker::new(PickerSpec::new("zone", "Zone", "zones"),
+    ///     PickerCatalog::new([blocked]).unwrap(), Some("a".into()), None);
+    /// assert!(field.message().unwrap().contains("closed"));
+    /// field.refresh(PickerCatalog::new([zone]).unwrap());
+    /// assert!(!field.message().unwrap().contains("closed"));
+    /// assert!(!field.valid());
+    /// ```
     pub fn refresh(&mut self, catalog: PickerCatalog) {
         if self.result.is_some() {
             return;
         }
         self.catalog = catalog;
+        // An invalidated draft stays empty. A reason from the previous
+        // catalog can no longer describe the choices now on screen.
+        self.problem = None;
         self.reconcile();
     }
 

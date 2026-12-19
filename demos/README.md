@@ -52,6 +52,23 @@ The tapes pin the fixture, palette, font, pixel viewport and key sequence, and
 disable cursor blinking. Inspect every generated frame before replacing a
 documentation image; an empty border is not evidence that a widget rendered.
 
+## Try the CompoundPicker
+
+```sh
+cargo run --example demo --features ratatui -- compound_picker
+```
+
+In **Pair**, press **Tab → Down → Tab → Right → Enter** to apply Orion,
+Finch and High together. Restart with **Ctrl-R**. Press **Up** to choose
+Atlas and watch Effort disappear. **Ctrl-N** toggles a 36-column preview.
+
+Switch to **Deployment** with **Ctrl-G**. Press **Down** to change Region,
+then **Enter** to see why Zone needs a new choice. Press **Down**, **Tab**,
+**Enter** and **Right** to adjust Replicas inside Advanced. **Esc** returns
+to the group summary with the draft intact. Another **Esc** cancels.
+
+[Watch both examples](compound_picker.gif). **Ctrl-C** exits from any field.
+
 ## Try the Dialer
 
 ```sh
@@ -100,6 +117,7 @@ and the test are describing the same component:
 
 | Demo | Shows |
 |---|---|
+| `compound_picker` | Pair selection, narrow summaries, cancellation, dependent zones and a nested dial with one final confirmation |
 | `dialer` | Two independent settings, compact positions and a simulated approval with scope preview, cancellation and explicit denial |
 | `picker` | Search Language, preview Rust, collapse and cancel, then apply both selections and a density change together |
 | `settings` | ↑↓ through rows, ←→ dialling a value, an unreachable backend explaining itself, a door that does not dial, Esc leaving without applying |

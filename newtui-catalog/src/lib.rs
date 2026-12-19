@@ -6,8 +6,9 @@ pub mod options;
 mod palette;
 
 use fixtures::{
-    notice_text, settings_seed, BspPreview, DemoStream, DialerPreview, DiffPreview, Entry,
-    FoldPreview, Kind, LinkedPreview, ModalPreview, PickerPreview, Scenario, ENTRIES,
+    notice_text, settings_seed, BspPreview, CompoundPreview, DemoStream, DialerPreview,
+    DiffPreview, Entry, FoldPreview, Kind, LinkedPreview, ModalPreview, PickerPreview, Scenario,
+    ENTRIES,
 };
 use newtui::{
     components::settings_panel::SettingsPanel, ratatui_lines, Component, Flow, Key, WidgetOutput,
@@ -39,6 +40,7 @@ pub struct Catalog {
     fold: FoldPreview,
     picker: PickerPreview,
     dialer: DialerPreview,
+    compound: CompoundPreview,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -72,6 +74,7 @@ impl Catalog {
             fold: FoldPreview::new(options.scenario),
             picker: PickerPreview::new(options.scenario),
             dialer: DialerPreview::new(options.scenario),
+            compound: CompoundPreview::new(options.scenario),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -108,6 +111,7 @@ impl Catalog {
         self.fold = FoldPreview::new(self.scenario);
         self.picker = PickerPreview::new(self.scenario);
         self.dialer = DialerPreview::new(self.scenario);
+        self.compound = CompoundPreview::new(self.scenario);
         self.stream.reset();
         self.notice_index = 0;
     }
@@ -242,6 +246,15 @@ impl Catalog {
             }
         }
         if self.focused {
+            if self
+                .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::CompoundPicker)
+            {
+                if let Some(key) = map_key(event) {
+                    self.compound.handle(key);
+                }
+                return false;
+            }
             if self
                 .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::Dialer)
@@ -486,6 +499,12 @@ impl Catalog {
         } else if self.focused
             && self
                 .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::CompoundPicker)
+        {
+            "FORM   Tab / Shift-Tab field · ↑↓ browse · ←→ adjust\nEnter open or apply · Esc back or cancel · Ctrl-G example\nF1 catalog · F2 fixture · F4 reset · Ctrl-C quit"
+        } else if self.focused
+            && self
+                .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::Dialer)
         {
             "DIALER   ↑↓ / Tab field · ←→ adjust\nEnter apply both · Esc cancel · F4 restart\nF1 catalog · F2 fixture · F3 theme · Ctrl-C quit"
@@ -618,6 +637,7 @@ impl Catalog {
                             | Kind::LinkedPanes
                             | Kind::FoldList
                             | Kind::Picker
+                            | Kind::CompoundPicker
                             | Kind::Dialer => "  INTERACTIVE",
                             Kind::Bsp | Kind::Modal => "  LAYOUT PRIMITIVE",
                             _ => "  DISPLAY WIDGET",
@@ -713,6 +733,8 @@ impl Catalog {
                 Some(self.picker.status())
             } else if entry.kind == Kind::Dialer {
                 Some(self.dialer.status())
+            } else if entry.kind == Kind::CompoundPicker {
+                Some(self.compound.status())
             } else if entry.kind == Kind::Modal {
                 Some(self.modal.status())
             } else if entry.kind == Kind::FoldList {
@@ -912,6 +934,11 @@ impl Catalog {
     }
 
     fn widget_output(&self, entry: &Entry, content: Rect) -> WidgetOutput {
+        if entry.kind == Kind::CompoundPicker {
+            return self
+                .compound
+                .output(usize::from(content.width), usize::from(content.height));
+        }
         if entry.kind == Kind::Dialer {
             return self
                 .dialer
@@ -1461,6 +1488,27 @@ mod tests {
 
     fn press(catalog: &mut Catalog, code: KeyCode) -> bool {
         catalog.handle(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[test]
+    fn compound_preview_drives_the_same_two_forms() {
+        let mut host = Catalog::new(Options {
+            item: Kind::CompoundPicker,
+            width: 88,
+            ..Options::default()
+        });
+        use KeyCode::{Down, Enter, Right, Tab};
+        for code in [Enter, Tab, Down, Tab, Right, Enter] {
+            assert!(!press(&mut host, code));
+        }
+        let pair = text(&render(&mut host, 150, 44));
+        assert!(pair.contains("Applied   orion · finch · high"), "{pair}");
+        host.handle(KeyEvent::new(KeyCode::Char('g'), KeyModifiers::CONTROL));
+        for code in [Down, Enter, Down, Tab, Enter, Right, Enter] {
+            assert!(!press(&mut host, code));
+        }
+        let site = text(&render(&mut host, 150, 44));
+        assert!(site.contains("Applied   west · west-a · three"), "{site}");
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! drives the keys, draws the resulting view, and carries out the returned
 //! intent. The component owns none of those effects.
 
+pub mod compound_picker;
 pub mod dialer;
 pub mod fold_list;
 pub mod linked_panes;

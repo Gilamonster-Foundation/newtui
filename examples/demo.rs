@@ -3,6 +3,8 @@ use std::time::Instant;
 
 // Both hosts use one registry and the same fixed inputs. The library itself
 // never acquires a dependency on its catalog executable.
+#[path = "support/compound_demo.rs"]
+mod compound_demo;
 #[path = "support/dialer_demo.rs"]
 mod dialer_demo;
 #[allow(dead_code)]
@@ -68,6 +70,7 @@ fn run(terminal: &mut DefaultTerminal, demo: &mut Demo) -> io::Result<()> {
 enum Demo {
     Settings(SettingsDemo),
     Dialer(dialer_demo::DialerDemo),
+    Compound(Box<compound_demo::CompoundDemo>),
     Picker(Box<PickerDemo>),
     Widget(Box<WidgetDemo>),
 }
@@ -76,13 +79,14 @@ impl Demo {
     fn advance(&mut self, ticks: usize) -> bool {
         match self {
             Self::Widget(demo) => demo.advance(ticks),
-            Self::Settings(_) | Self::Picker(_) | Self::Dialer(_) => false,
+            Self::Settings(_) | Self::Picker(_) | Self::Dialer(_) | Self::Compound(_) => false,
         }
     }
     fn named(name: &str) -> Option<Self> {
         match WidgetKind::from_name(name)? {
             WidgetKind::Settings => Some(Self::Settings(SettingsDemo::new())),
             WidgetKind::Dialer => Some(Self::Dialer(dialer_demo::DialerDemo::default())),
+            WidgetKind::CompoundPicker => Some(Self::Compound(Box::default())),
             WidgetKind::Picker => Some(Self::Picker(Box::default())),
             kind => Some(Self::Widget(Box::new(WidgetDemo::new(
                 kind,
@@ -95,6 +99,7 @@ impl Demo {
         match self {
             Self::Settings(demo) => demo.render(frame),
             Self::Dialer(demo) => demo.render(frame),
+            Self::Compound(demo) => demo.render(frame),
             Self::Picker(demo) => demo.render(frame),
             Self::Widget(demo) => demo.render(frame),
         }
@@ -105,6 +110,7 @@ impl Demo {
         match self {
             Self::Settings(demo) => demo.handle(event),
             Self::Dialer(demo) => map_key(event).is_some_and(|key| demo.handle(key)),
+            Self::Compound(demo) => map_key(event).is_some_and(|key| demo.handle(key)),
             Self::Picker(demo) if event.code == KeyCode::F(4) => {
                 demo.reset();
                 false
@@ -597,6 +603,39 @@ pub(crate) fn assert_recorded_demos_render_content() {
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
+    let mut form = Demo::named("compound_picker").unwrap();
+    let mut screen = Terminal::new(TestBackend::new(96, 20)).unwrap();
+    for (code, expected) in [
+        (KeyCode::Tab, "Sidekick Swift"),
+        (KeyCode::Down, "Sidekick Finch"),
+        (KeyCode::Tab, "Effort"),
+        (KeyCode::Right, "High"),
+        (KeyCode::Enter, "Applied   orion · finch · high"),
+        (KeyCode::Char('g'), "Region East"),
+        (KeyCode::Down, "Advanced"),
+        (KeyCode::Enter, "Choose again"),
+        (KeyCode::Down, "West A"),
+        (KeyCode::Tab, "Enter open"),
+        (KeyCode::Enter, "Replicas"),
+        (KeyCode::Esc, "Esc cancel"),
+        (KeyCode::Esc, "Cancelled"),
+    ] {
+        let mods = if code == KeyCode::Char('g') {
+            KeyModifiers::CONTROL
+        } else {
+            KeyModifiers::NONE
+        };
+        assert!(!form.handle(KeyEvent::new(code, mods)));
+        screen.draw(|frame| form.render(frame)).unwrap();
+        let text: String = screen
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(text.contains(expected), "{expected} missing from {text}");
+    }
     let mut dialer = Demo::named("dialer").unwrap();
     let mut terminal = Terminal::new(TestBackend::new(92, 18)).unwrap();
     for (key, expected) in [

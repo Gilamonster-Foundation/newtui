@@ -5,7 +5,7 @@ use newtui::{DiffGeometry, Key};
 
 pub const HELP: &str = "newtui-catalog — Shawn's custom TUI widgets\n\n\
 Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]\n\n\
-  --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, checklist, diff, bsp, modal, linked_panes, fold_list, picker, dialer\n\
+  --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, checklist, diff, bsp, modal, linked_panes, fold_list, picker, dialer, compound_picker\n\
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
   --width      Preview content columns, 1..200 (narrow starts at 8)\n\
@@ -26,6 +26,7 @@ Linked panes: up/down/Page/Home/End cursor, Tab/BackTab focus, l mode, Esc cance
 Fold list: arrows/Page/Home/End scroll then move, Tab item, Space fold, a/d live output, Esc cancel.\n\
 Picker: type to search, Tab changes fields, Enter applies, Esc collapses then cancels.\n\
 Dialer: Up/Down changes fields, Left/Right adjusts, Enter applies both, Esc cancels.\n\
+Compound Picker: Tab changes fields, Enter opens or applies, Esc backs out, Ctrl-G switches examples.\n\
 Numeric pieces: Space live/pause, . single step, r reset. Animated BSP: n data/geometry.\n\
 Ctrl-C exits from any mode. All examples use deterministic local data.\n";
 
