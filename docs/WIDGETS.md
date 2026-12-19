@@ -6,6 +6,7 @@ collected into a reusable Rust library.
 **Available in newtui:** the settings panel; sparkline, butterfly, butterfly history,
 heat meter, gauge, bar, core grid, plan checklist and diff display; linked pane navigation;
 [searchable pickers](CATALOG.md#picker--search-and-preview-a-single-choice),
+[document tabs](CATALOG.md#doc_tabs--document-tabs),
 [compound forms](CATALOG.md#compound_picker--confirm-a-selection-across-fields),
 [inline dials](CATALOG.md#dialer--step-through-ordered-choices), folding output frames,
 ratio BSP panel geometry; the modal height policy; the optional
@@ -20,6 +21,21 @@ deep inventory of what the crate actually ships today, with per-component
 acceptance properties and runnable examples, see the [component, widget, and layout
 catalogue](CATALOG.md); for how components and widgets are both tested, the
 [testing model](testing-model.md).
+
+## Document tabs
+
+| Shipped widget | Import | Features |
+|---|---|---|
+| Document tabs | [`newtui::components::doc_tabs::DocTabs`](../src/components/doc_tabs.rs) and `newtui::doc_strip` | None. Enable `ratatui` for `newtui::render_doc_tabs`. |
+
+The [runbook demo](../demos/README.md#try-document-tabs) uses the separate
+[`newtui-markdown` member](../newtui-markdown/README.md) for View and Edit.
+The core keeps its empty default dependency tree. Try the metadata alone
+with `just catalog --item doc_tabs`. Press Enter, then Ctrl+W to see the
+discard prompt. [Run the Explorer example](CATALOG.md#doc_tabs--document-tabs)
+to check what happens on Escape and unmapped keys.
+
+![A runbook reloading and an unsaved edit surviving an external change](../demos/doc_tabs.gif)
 
 ## Edited files
 
@@ -210,12 +226,10 @@ also has text fields, checkboxes, option cycling, and scrolling.
 | Mermaid diagram | Render diagrams beside terminal work, with overflow reporting | [I](PLAN.md#package-i--the-mermaid-widget-needs-b) |
 | Linked diff review | Compose the linked navigation component with file/hunk addressing and diff actions | [J](PLAN.md#package-j--the-linked-two-pane-needs-f) |
 | Tree | Browse files, outlines, or nested data without losing the cursor | [K](PLAN.md#package-k--the-tree-needs-a) |
-| Document tabs | Track document order, neighboring focus, and dirty state | [L](PLAN.md#package-l--the-tabbed-document-container-needs-f) |
 | Changeset review | Select files and hunks; request stage, unstage, discard, or commit | [M](PLAN.md#package-m--the-changeset-review-surface-needs-j-k) |
 
 Split-pane geometry has a donor in `gilamonster-agent`; its extraction includes
-a switch to proportional sizing. Newt's session tab strip is a donor for the
-visual treatment; document dirty-state handling remains planned.
+a switch to proportional sizing.
 
 ## As widgets land
 
