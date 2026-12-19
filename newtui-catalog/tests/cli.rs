@@ -38,9 +38,31 @@ fn help_and_registry_are_available_without_a_terminal() {
             "dialer",
             "compound_picker",
             "doc_tabs",
-            "accordion"
+            "accordion",
+            "live_session",
+            "deployment"
         ]
     );
+}
+
+#[test]
+fn live_layouts_are_validated_before_opening_a_terminal() {
+    for name in ["live_session", "deployment"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_newtui-catalog"))
+            .args(["--item", name, "--help"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert!(String::from_utf8(output.stdout).unwrap().contains(name));
+    }
+    let missing = Command::new(env!("CARGO_BIN_EXE_newtui-catalog"))
+        .args(["--layout", "missing-layout.yaml"])
+        .output()
+        .unwrap();
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(String::from_utf8(missing.stderr)
+        .unwrap()
+        .contains("missing-layout.yaml"));
 }
 
 #[test]

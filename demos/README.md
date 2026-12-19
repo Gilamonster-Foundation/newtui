@@ -76,6 +76,77 @@ Press End to resume following. All work is simulated in memory.
 | p / . / r | Pause or resume, advance one second, replay |
 | n / q | Toggle a narrow list or quit |
 
+## Try the live session and deployment console
+
+```sh
+just catalog --item live_session
+just catalog --item deployment --theme light
+just catalog --layout demos/layouts/session.yaml
+```
+
+The offline tour alternates between a [session](live_session.gif) and a
+[deployment](deployment.gif). In the catalog, search for `live session`,
+press Enter, then `l` on Accordion. All prompts and activity stay in memory.
+The first submission starts a scripted build comparison. Later submissions
+add text to history. No models, tools or hosts are contacted.
+
+Watch startup line 6 as a second job finishes first. On a wide screen the
+tour briefly shows the YAML beside the narrower session. The draft cursor
+stays before “release”. In the second scene, open Amsterdam and inspect
+the checkout failure while Virginia continues reporting health checks.
+
+| Key | Action |
+|---|---|
+| F2 | Switch scenes and keep each draft or filter |
+| F3 / F9 | Change the palette or switch to ASCII |
+| F4 / F5 | Restart the tour or pause and resume the clock |
+| F6 / F7 / F8 | Switch banner policy, cycle the spill limit or show all prompt text |
+| F10 / F11 | Show keys and layout, or toggle a 44-column preview |
+| Tab / Shift+Tab | Move between entries, input and the independent plan |
+| Up / Down / Page Up / Page Down | Scroll detail, then move through history |
+| Enter / Right / Left | Toggle, pin open or fold a history entry |
+| Home / End | Revisit the top or follow the latest activity in history |
+| i / Esc | Enter an open results table or return one level |
+| Ctrl+U / Enter | Clear the editor or submit the prompt or filter |
+| F1 / Ctrl+C | Return to the catalog or exit |
+
+Editing or navigating takes over from the tour. Work keeps running unless
+paused. A completed plan folds above the editor. Select it with Shift+Tab
+and press `d` to dismiss it. F4 resets the demonstration.
+
+### Change a layout
+
+The catalog accepts [session YAML](layouts/session.yaml), [session JSON](layouts/session.json),
+[deployment YAML](layouts/deployment.yaml) and [deployment JSON](layouts/deployment.json).
+Edit a copy and pass its path with `--layout`. For example, set `banner` to
+`scroll`, `history.window_percent` to 25 and `history.preview_rows` to 1.
+Zero preview rows means show all. The spill budget includes the header.
+Omit `above_input` to remove the plan. Each source uses its own editor.
+`events` binds to `draft` and `hosts` binds to `filter`.
+
+The equivalent typed entry point is
+
+```rust
+use newtui_catalog::{live::Definition, options::Options, Catalog};
+
+let catalog = Catalog::new(Options {
+    live: Some(Definition::session()),
+    ..Options::default()
+});
+```
+
+Use `Definition::deployment()` to start with the other scene. The catalog
+supplies the status bar, text wrapping, editor and results table. History
+and plan each use a separate [Accordion](#try-the-accordion). The example
+accepts a fixed set of bindings and policies. There is no command language.
+
+Regenerate the recordings with `just demo live_session` and
+`just demo deployment`. Run `cargo test -p newtui-catalog live::` to compare
+the layouts and exercise reflow, input and automatic folds. The bounded
+Explorer test filters to Amsterdam at 44×12, exercises ten navigation keys
+and refreshes after every action. Its 232 states and 2,320 transitions
+exhaust the fixture within limits of 1,024 states and depth 32.
+
 ## Try the recursive Accordion
 
 ```sh
@@ -186,6 +257,8 @@ and the test are describing the same component:
 |---|---|
 | `accordion` | Read a CI failure during live completion, then inspect a nested deployment log |
 | `recursive_accordion` | Change a rollout, read a runbook and fold individual graphs inside a nested Accordion |
+| `live_session` | Revisit startup during concurrent work while a draft and independent plan stay visible |
+| `deployment` | Filter hosts and inspect failed checks while another host streams |
 | `doc_tabs` | Runbooks, Markdown editing, clean reload, stale warnings and confirmed discard |
 | `compound_picker` | Pair selection, narrow summaries, cancellation, dependent zones and a nested dial with one final confirmation |
 | `dialer` | Two independent settings, compact positions and a simulated approval with scope preview, cancellation and explicit denial |

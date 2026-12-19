@@ -1,0 +1,731 @@
+//! Terminal face for the same measured rows used for keyboard navigation.
+use super::{
+    definition::{Input, Pin},
+    scene::{Focus, FrameSize, Part, Scene},
+    story::{Entry, Kind, RESULTS, STEPS},
+    text::{clip, locate, wrap},
+    Demo, Theme,
+};
+use content_addressable::ContentAddressable;
+use ratatui::{
+    layout::Rect,
+    style::{Color, Stylize},
+    text::{Line, Span},
+    widgets::Block,
+    Frame,
+};
+use unicode_width::UnicodeWidthStr;
+
+#[derive(Clone, Copy)]
+struct Paint {
+    base: Color,
+    panel: Color,
+    focus: Color,
+    body: Color,
+    muted: Color,
+    accent: Color,
+    user: Color,
+    hot: Color,
+    bad: Color,
+    band: Color,
+    ascii: bool,
+}
+impl Paint {
+    fn new(theme: Theme, ascii: bool) -> Self {
+        use Color::Rgb as rgb;
+        match theme {
+            Theme::Dark => Self {
+                base: rgb(13, 21, 33),
+                panel: rgb(24, 37, 54),
+                focus: rgb(29, 58, 72),
+                band: rgb(37, 38, 65),
+                body: rgb(225, 235, 247),
+                muted: rgb(149, 169, 190),
+                accent: rgb(92, 230, 200),
+                user: rgb(192, 175, 255),
+                hot: rgb(255, 203, 116),
+                bad: rgb(255, 133, 138),
+                ascii,
+            },
+            Theme::Light => Self {
+                base: rgb(248, 250, 252),
+                panel: rgb(229, 235, 243),
+                focus: rgb(200, 234, 237),
+                band: rgb(237, 231, 255),
+                body: rgb(24, 38, 62),
+                muted: rgb(65, 85, 110),
+                accent: rgb(0, 102, 86),
+                user: rgb(89, 51, 158),
+                hot: rgb(137, 73, 0),
+                bad: rgb(164, 27, 52),
+                ascii,
+            },
+        }
+    }
+    fn symbol(self, unicode: &'static str, ascii: &'static str) -> &'static str {
+        if self.ascii {
+            ascii
+        } else {
+            unicode
+        }
+    }
+    fn fold(self, open: bool) -> &'static str {
+        if open {
+            self.symbol("▾", "v")
+        } else {
+            self.symbol("▸", ">")
+        }
+    }
+}
+
+struct Canvas<'a, 'b> {
+    f: &'a mut Frame<'b>,
+    area: Rect,
+    p: Paint,
+}
+impl Canvas<'_, '_> {
+    fn width(&self) -> usize {
+        usize::from(self.area.width)
+    }
+    fn line(&mut self, y: usize, bg: Color, left: Vec<Span<'_>>, right: Span<'_>) {
+        if y >= self.area.height as usize {
+            return;
+        }
+        let rect = Rect::new(self.area.x, self.area.y + y as u16, self.area.width, 1);
+        self.f
+            .render_widget(Block::default().bg(bg).fg(self.p.body), rect);
+        let reserve = if right.width() + 12 <= self.width() {
+            right.width()
+        } else {
+            0
+        };
+        self.f.render_widget(
+            Line::from(left),
+            Rect {
+                width: rect.width - reserve as u16,
+                ..rect
+            },
+        );
+        if reserve > 0 {
+            self.f
+                .render_widget(Line::from(right).right_aligned(), rect);
+        }
+    }
+    fn plain(&mut self, y: usize, bg: Color, spans: Vec<Span<'_>>) {
+        self.line(y, bg, spans, Span::default());
+    }
+}
+
+impl Demo {
+    pub(crate) fn draw(&mut self, f: &mut Frame<'_>) {
+        let p = Paint::new(self.theme, self.ascii);
+        let mut area = f.area();
+        f.render_widget(Block::default().bg(p.base).fg(p.body), area);
+        let inspect = self.tour
+            && area.width >= 90
+            && area.height >= 26
+            && if self.current.def.hosts() {
+                (26..39).contains(&self.current.tick)
+            } else {
+                (69..83).contains(&self.current.tick)
+            };
+        let mut panel = None;
+        if !self.guide && (self.narrow || inspect) && area.width > 44 {
+            if area.width >= 88 {
+                panel = Some(Rect::new(area.x + 46, area.y, area.width - 46, area.height));
+            } else {
+                area.x += (area.width - 44) / 2;
+            }
+            area.width = 44;
+        }
+        let mut c = Canvas { f, area, p };
+        self.current.size = (c.width(), usize::from(area.height));
+        let size = self.current.frame();
+        self.transport(&mut c, size);
+        if self.guide {
+            self.guide_view(&mut c, size.help);
+            return;
+        }
+        let s = &self.current;
+        let mut y = size.help;
+        s.banner(&mut c, y, size.banner);
+        y += size.banner;
+        s.body(&mut c, y, size);
+        y += size.body;
+        s.plan_view(&mut c, y, size.plan);
+        y += size.plan;
+        s.input(&mut c, y, size.editor);
+        if let Some(rect) = panel {
+            c.area = rect;
+            self.inspect_view(&mut c, size);
+        }
+    }
+
+    fn inspect_view(&self, c: &mut Canvas<'_, '_>, size: FrameSize) {
+        let p = c.p;
+        let s = &self.current;
+        c.line(
+            0,
+            p.panel,
+            vec!["  Layout".fg(p.accent).bold()],
+            " 44 columns  ".fg(p.muted),
+        );
+        c.plain(
+            1,
+            p.panel,
+            vec!["  F5 pause   F10 keys   F11 width".fg(p.body)],
+        );
+        c.plain(3, p.base, vec!["  YAML".fg(p.hot).bold()]);
+        for (i, line) in yaml_serde::to_string(&s.def).unwrap().lines().enumerate() {
+            c.plain(4 + i, p.base, vec![format!("  {line}").fg(p.body)]);
+        }
+        let target = s.history.selected_id().unwrap_or("none");
+        let position = if s.history.focused_child().is_some() {
+            format!("Check {} / {}", s.result + 1, RESULTS.len())
+        } else if let Some(e) = s.entries.iter().find(|e| e.item.id == target) {
+            let part = s.part(e, &size);
+            if !part.open {
+                "Folded".into()
+            } else if part.range.is_empty() {
+                "No rows visible".into()
+            } else if e.kind == Kind::Table {
+                "Results".into()
+            } else {
+                format!(
+                    "Line {} / {}",
+                    part.rows[part.range.start].line + 1,
+                    part.rows.last().unwrap().line + 1
+                )
+            }
+        } else {
+            String::from("Empty")
+        };
+        c.plain(14, p.base, vec!["  Reading position".fg(p.hot).bold()]);
+        let cursor = s.editor.text[..s.editor.cursor].chars().count();
+        for (i, (label, value)) in [
+            ("Entry", target.to_owned()),
+            ("Anchor", position),
+            (
+                "Editor",
+                format!("{cursor} / {} characters", s.editor.text.chars().count()),
+            ),
+            ("History", format!("{} rows", size.body)),
+            ("Spill", format!("{} rows + handle", size.cap)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            c.plain(
+                15 + i,
+                p.base,
+                vec![format!("  {label:<13}").fg(p.muted), value.fg(p.accent)],
+            );
+        }
+        c.plain(
+            21,
+            p.panel,
+            vec!["  F6 banner   F7 spill   F8 preview".fg(p.body)],
+        );
+    }
+
+    fn transport(&self, c: &mut Canvas<'_, '_>, size: FrameSize) {
+        if size.help == 0 {
+            return;
+        }
+        let p = c.p;
+        let mode = if self.guide {
+            " KEYS "
+        } else if self.paused {
+            " PAUSED "
+        } else if self.tour {
+            " TOUR "
+        } else {
+            " MANUAL "
+        };
+        let label = if self.current.def.hosts() {
+            "Deployment"
+        } else {
+            "Session"
+        };
+        let action = if self.paused { "play" } else { "pause" };
+        let keys = match c.width() {
+            0..=39 => " F10 keys ".to_owned(),
+            40..=56 => " F2 swap  F10 keys ".to_owned(),
+            57..=88 => format!(" F2 swap  F5 {action}  F10 keys "),
+            _ => format!(" F2 switch   F4 replay   F5 {action}   F10 keys   ^C quit "),
+        };
+        let title = if c.width() >= 89 {
+            format!("  NewtUI   /   {label}   ")
+        } else {
+            format!(" {label} ")
+        };
+        c.line(
+            0,
+            p.panel,
+            vec![
+                mode.fg(p.base)
+                    .bg(if self.paused { p.hot } else { p.accent })
+                    .bold(),
+                title.as_str().fg(p.body).bold(),
+                if c.width() >= mode.len() + title.len() + keys.len() + 7 {
+                    "offline"
+                } else {
+                    ""
+                }
+                .fg(p.muted),
+            ],
+            keys.fg(p.muted),
+        );
+        if size.help > 1 {
+            let policy = if self.current.def.banner == Pin::Scroll {
+                "scroll"
+            } else {
+                "sticky"
+            };
+            let details = if size.width >= 90 {
+                format!(
+                    " {policy}   {}% spill ",
+                    self.current.def.history.window_percent
+                )
+            } else {
+                String::new()
+            };
+            c.line(
+                1,
+                p.panel,
+                vec!["  ".into(), self.caption().fg(p.hot)],
+                details.fg(p.muted),
+            );
+        }
+    }
+
+    fn guide_view(&self, c: &mut Canvas<'_, '_>, top: usize) {
+        let p = c.p;
+        let def = &self.current.def;
+        let bindings = [
+            ("F2", "Switch session / deployment"),
+            ("F3", "Light / dark colors"),
+            ("F4", "Restart the tour"),
+            ("F5", "Pause / resume the clock"),
+            ("F6", "Sticky / scroll-away status"),
+            ("F7", "Spill size   25% / 40% / 60%"),
+            ("F8", "Preview / show all"),
+            ("F9", "ASCII / Unicode"),
+            ("F11", "Inspect layout / full width"),
+            ("Tab", "Next entry or region"),
+            ("Shift+Tab", "Previous or plan"),
+            ("Up / Down", "Scroll the selected entry"),
+            ("Enter", "Fold or submit in editor"),
+            ("i", "Enter a host table"),
+            ("Home / End", "First / latest activity"),
+            ("Esc", "Back one level"),
+            ("Ctrl+U", "Clear the input"),
+            ("F1", "Open widget catalog"),
+            ("Ctrl+C", "Quit"),
+        ];
+        c.plain(
+            top,
+            p.focus,
+            vec![
+                "  Keyboard    ".fg(p.accent).bold(),
+                "Esc to return".fg(p.body),
+            ],
+        );
+        for (i, (key, action)) in bindings.iter().enumerate() {
+            c.plain(
+                top + i + 1,
+                p.base,
+                vec![format!("  {key:<12}").fg(p.hot), (*action).fg(p.body)],
+            );
+        }
+        let y = top + bindings.len() + 2;
+        c.plain(
+            y,
+            p.focus,
+            vec![
+                "  Active layout    ".fg(p.accent).bold(),
+                "YAML".fg(p.muted),
+            ],
+        );
+        for (i, line) in yaml_serde::to_string(def).unwrap().lines().enumerate() {
+            c.plain(y + 1 + i, p.base, vec![format!("  {line}").fg(p.body)]);
+        }
+        c.plain(
+            y + 10,
+            p.base,
+            vec![format!("  {}", def.content_id().unwrap()).fg(p.muted)],
+        );
+    }
+}
+
+impl Scene {
+    fn banner(&self, c: &mut Canvas<'_, '_>, y: usize, height: usize) {
+        if height == 0 {
+            return;
+        }
+        let p = c.p;
+        let hosts = self.def.hosts();
+        let title = if hosts { "ROLLOUT" } else { "NEWT" };
+        let project = if hosts {
+            "gateway   /   v2.8.4"
+        } else {
+            "orchard / gateway    main"
+        };
+        let jobs = self.entries.iter().filter(|e| e.item.active).count();
+        let (status, ink) = if hosts {
+            ("1 failed    1 live".to_string(), p.bad)
+        } else if !self.ready() {
+            ("Starting".into(), p.hot)
+        } else if jobs > 0 {
+            (format!("{jobs} running"), p.hot)
+        } else {
+            ("Ready".into(), p.accent)
+        };
+        let badge = format!(" {} {status}  ", p.symbol("●", "*")).fg(ink).bold();
+        if height == 1 {
+            c.line(
+                y,
+                p.base,
+                vec![
+                    format!("  {title}    ").fg(p.accent).bold(),
+                    if c.width() >= 50 {
+                        project
+                    } else if c.width() >= 32 {
+                        "gateway"
+                    } else {
+                        ""
+                    }
+                    .fg(p.muted),
+                ],
+                badge,
+            );
+        } else {
+            let logo = if hosts {
+                ["   ┌─┬─┐  ", "   ├─┼─┤  ", "   └─┴─┘  "]
+            } else {
+                [
+                    "   ▛▖▌▛▀▘▌ ▌▀▛▀   ",
+                    "   ▌▝▌▛▀ ▌▖▌ ▌    ",
+                    "   ▘ ▘▀▀▘▝▝▘ ▘    ",
+                ]
+            };
+            let mark = |i| {
+                if p.ascii {
+                    if i == 1 {
+                        format!("  {title:<14}  ")
+                    } else {
+                        "                  ".into()
+                    }
+                } else {
+                    String::from(logo[i])
+                }
+            };
+            c.plain(
+                y + 1,
+                p.base,
+                vec![
+                    mark(0).fg(p.accent),
+                    if hosts {
+                        "Canary rollout"
+                    } else {
+                        "Live session"
+                    }
+                    .fg(p.body)
+                    .bold(),
+                ],
+            );
+            c.line(
+                y + 2,
+                p.base,
+                vec![mark(1).fg(p.accent), project.fg(p.body)],
+                badge,
+            );
+            c.plain(
+                y + 3,
+                p.base,
+                vec![
+                    mark(2).fg(p.accent),
+                    if hosts {
+                        "Seven hosts   /   health probes"
+                    } else {
+                        "Local simulator   /   read only"
+                    }
+                    .fg(p.muted),
+                ],
+            );
+        }
+    }
+
+    fn body(&self, c: &mut Canvas<'_, '_>, y: usize, size: FrameSize) {
+        if size.body == 0 {
+            return;
+        }
+        if self.entries.is_empty() {
+            c.plain(
+                y,
+                c.p.base,
+                vec!["  No matching hosts. Ctrl+U clears the filter.".fg(c.p.muted)],
+            );
+            return;
+        }
+        let gap = usize::from(size.body >= 16);
+        let mut rows = Vec::new();
+        let mut count = 0;
+        let mut selected = 0..0;
+        for e in &self.entries {
+            let part = self.part(e, &size);
+            let range = count..count + part.height();
+            if self.history.selected_id() == Some(&e.item.id) {
+                selected = range.clone();
+            }
+            count = range.end + gap;
+            rows.push((e, range, part));
+        }
+        let limit = (count - gap).saturating_sub(size.body);
+        let top = if self.history.following() {
+            limit
+        } else {
+            selected
+                .end
+                .saturating_sub(size.body)
+                .min(selected.start)
+                .min(limit)
+        };
+        for (entry, range, part) in rows {
+            let focus =
+                self.focus == Focus::History && self.history.selected_id() == Some(&entry.item.id);
+            for row in range.start.max(top)..range.end.min(top + size.body) {
+                self.entry_line(c, y + row - top, entry, &part, row - range.start, focus);
+            }
+        }
+    }
+
+    fn entry_line(
+        &self,
+        c: &mut Canvas<'_, '_>,
+        y: usize,
+        e: &Entry,
+        part: &Part<'_>,
+        row: usize,
+        focus: bool,
+    ) {
+        let p = c.p;
+        let item = &e.item;
+        if part.header && row == 0 {
+            let color = if item.active {
+                p.hot
+            } else if e.kind == Kind::Table || item.status.contains("failures") {
+                p.bad
+            } else {
+                p.accent
+            };
+            let mut right = item.status.clone();
+            if part.open && !part.range.is_empty() && e.kind == Kind::Job {
+                let a = part.rows[part.range.start].line + 1;
+                let b = part.rows[part.range.end - 1].line + 1;
+                let n = part.rows.last().unwrap().line + 1;
+                if a > 1 || b < n {
+                    right = format!("{a}-{b} / {n}");
+                }
+            } else if e.kind == Kind::Table && part.open {
+                right = if self.history.focused_child().is_some() {
+                    "Esc  return"
+                } else {
+                    "i  inspect checks"
+                }
+                .into();
+            }
+            let bullet = if focus { p.symbol("›", "*") } else { " " };
+            c.line(
+                y,
+                if focus { p.focus } else { p.panel },
+                vec![
+                    format!(" {bullet} {}  ", p.fold(part.open)).fg(if focus {
+                        p.accent
+                    } else {
+                        p.muted
+                    }),
+                    item.summary.as_str().fg(p.body).bold(),
+                ],
+                format!("  {right}  ").fg(color),
+            );
+            return;
+        }
+        let i = part.range.start + row - usize::from(part.header);
+        if e.kind == Kind::Table {
+            let (name, result, value) = RESULTS[i];
+            let active = self.history.focused_child().is_some() && i == self.result;
+            let color = if i >= 3 { p.bad } else { p.accent };
+            let marker = if active { p.symbol("›", ">") } else { " " };
+            let name_width = if c.width() >= 48 { 18 } else { 15 };
+            let latency = if c.width() >= 44 {
+                format!("{value}  ")
+            } else {
+                String::new()
+            };
+            c.line(
+                y,
+                if active { p.focus } else { p.base },
+                vec![
+                    format!("   {marker}  {name:<name_width$}").fg(p.body),
+                    result.fg(color),
+                ],
+                latency.fg(p.muted),
+            );
+            return;
+        }
+        let line = part.rows[i];
+        if e.kind == Kind::Job {
+            let num = if i == 0 || part.rows[i - 1].line != line.line {
+                format!("{:02}", line.line + 1)
+            } else {
+                "  ".into()
+            };
+            let shade = if line.text.contains("503") {
+                p.bad
+            } else if focus && row == 1 {
+                p.accent
+            } else {
+                p.body
+            };
+            c.plain(
+                y,
+                p.base,
+                vec![
+                    format!("   {} {num}  ", p.symbol("│", "|")).fg(p.muted),
+                    line.text.fg(shade),
+                ],
+            );
+        } else {
+            let user = e.kind == Kind::Prompt;
+            let shade = if user { p.user } else { p.accent };
+            let bg = if focus {
+                p.focus
+            } else if user {
+                p.band
+            } else {
+                p.base
+            };
+            let marker = if row != 0 {
+                p.symbol("│", "|")
+            } else if user {
+                p.symbol("›", ">")
+            } else {
+                p.symbol("◆", "*")
+            };
+            let more = part.rows.len() - part.range.end;
+            let hint = if row + 1 == part.range.len() && more > 0 {
+                format!("  {} {more} more ", p.fold(part.open))
+            } else {
+                String::new()
+            };
+            let text = clip(line.text, c.width().saturating_sub(4 + hint.width()));
+            c.line(
+                y,
+                bg,
+                vec![format!("  {marker} ").fg(shade).bold(), text.fg(p.body)],
+                hint.fg(shade).bold(),
+            );
+        }
+    }
+
+    fn plan_view(&self, c: &mut Canvas<'_, '_>, y: usize, height: usize) {
+        if height == 0 {
+            return;
+        }
+        let p = c.p;
+        let done = self.progress();
+        let focus = self.focus == Focus::Plan;
+        let bg = if focus { p.focus } else { p.panel };
+        let progress = (0..STEPS.len())
+            .map(|i| {
+                if i < done {
+                    p.symbol("━━", "==")
+                } else {
+                    p.symbol("──", "--")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        c.line(
+            y,
+            bg,
+            vec![
+                format!("   {}  Plan    ", p.fold(self.plan_open()))
+                    .fg(p.accent)
+                    .bold(),
+                progress.fg(p.accent),
+            ],
+            format!(" {done} of 3 done  ").fg(p.body),
+        );
+        for (i, step) in STEPS.iter().take(height - 1).enumerate() {
+            let (mark, color) = if i < done {
+                (p.symbol("✓", "x"), p.accent)
+            } else if i == done {
+                (p.symbol("●", "*"), p.hot)
+            } else {
+                (p.symbol("○", "o"), p.muted)
+            };
+            c.plain(
+                y + 1 + i,
+                bg,
+                vec![
+                    format!("      {mark}  ").fg(color),
+                    (*step).fg(if i == done { p.body } else { p.muted }),
+                ],
+            );
+        }
+    }
+
+    fn input(&self, c: &mut Canvas<'_, '_>, y: usize, height: usize) {
+        if height == 0 {
+            return;
+        }
+        let p = c.p;
+        let editor = &self.editor;
+        let enabled = self.ready();
+        let focused = self.focus == Focus::Input && enabled;
+        let rows = wrap(&editor.text, c.width().saturating_sub(6));
+        let caret = locate(&rows, editor.cursor);
+        let first = (caret + 1).saturating_sub(height);
+        let hint = if !enabled {
+            "Starting...    input disabled"
+        } else if self.def.input == Input::Filter {
+            "Filter hosts"
+        } else {
+            "Write a prompt"
+        };
+        for (i, row) in rows.iter().enumerate().skip(first).take(height) {
+            let marker = if i > 0 {
+                " "
+            } else if self.def.hosts() {
+                "/"
+            } else {
+                p.symbol("›", ">")
+            };
+            let mut spans = vec![format!("  {marker} ")
+                .fg(if enabled { p.accent } else { p.muted })
+                .bold()];
+            if editor.text.is_empty() {
+                spans.push(hint.fg(p.muted));
+            } else if i == caret && !focused {
+                let (a, b) = row.text.split_at(editor.cursor - row.start);
+                spans.extend([a.fg(p.body), p.symbol("▏", "|").fg(p.hot), b.fg(p.body)]);
+            } else {
+                spans.push(row.text.fg(p.body));
+            }
+            c.plain(
+                y + i - first,
+                if focused { p.focus } else { p.panel },
+                spans,
+            );
+            if focused && caret == i && c.width() > 4 {
+                let x = 4 + row.text[..editor.cursor - row.start].width();
+                c.f.set_cursor_position((
+                    c.area.x + x.min(c.width() - 1) as u16,
+                    c.area.y + (y + i - first) as u16,
+                ));
+            }
+        }
+    }
+}

@@ -23,6 +23,7 @@ fn main() -> io::Result<()> {
         for entry in ENTRIES {
             println!("{}", entry.id);
         }
+        println!("live_session\ndeployment");
         return Ok(());
     }
     let mut catalog = Catalog::new(options);

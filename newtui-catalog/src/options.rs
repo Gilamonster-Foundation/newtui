@@ -1,12 +1,15 @@
 //! Small deterministic command line; selecting a fixture never contacts a service.
 
 use crate::fixtures::{BspPreview, DiffPreview, Kind, Scenario};
+use crate::live::Definition;
 use newtui::{DiffGeometry, Key};
 
 pub const HELP: &str = "newtui-catalog — Shawn's custom TUI widgets\n\n\
 Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]\n\n\
   --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, checklist, diff, bsp, modal, linked_panes, fold_list, picker, dialer, compound_picker, doc_tabs, accordion\n\
                Use --item recursive_accordion to open the full-screen Accordion demo.\n\
+               Use --item live_session or --item deployment for the two-layout tour.\n\
+  --layout     Load a local JSON or YAML demo definition instead of a built-in item\n\
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
   --width      Preview content columns, 1..200 (narrow starts at 8)\n\
@@ -58,6 +61,7 @@ impl Theme {
 pub struct Options {
     pub item: Kind,
     pub recursive: bool,
+    pub live: Option<Definition>,
     pub scenario: Scenario,
     pub theme: Theme,
     pub width: u16,
@@ -73,6 +77,7 @@ impl Default for Options {
         Self {
             item: Kind::Settings,
             recursive: false,
+            live: None,
             scenario: Scenario::Normal,
             theme: Theme::Dark,
             width: 48,
@@ -115,6 +120,7 @@ impl Options {
             if !matches!(
                 flag.as_str(),
                 "--item"
+                    | "--layout"
                     | "--scenario"
                     | "--theme"
                     | "--width"
@@ -127,9 +133,15 @@ impl Options {
             }
             let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
             match flag.as_str() {
-                "--item" => {
+                "--item" | "--layout" => {
                     options.recursive = value == "recursive_accordion";
-                    options.item = if options.recursive {
+                    options.live = match (flag.as_str(), value.as_str()) {
+                        ("--layout", path) => Some(Definition::read(path)?),
+                        (_, "live_session") => Some(Definition::session()),
+                        (_, "deployment") => Some(Definition::deployment()),
+                        _ => None,
+                    };
+                    options.item = if options.recursive || options.live.is_some() {
                         Kind::Accordion
                     } else {
                         Kind::from_name(&value)
