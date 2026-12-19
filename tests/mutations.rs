@@ -58,6 +58,30 @@ struct Mutation {
 /// several, when there is more than one way to break the thing it holds.
 const MUTATIONS: &[Mutation] = &[
     Mutation {
+        defect: "losing the draft silently selects the first dial stop",
+        file: "src/components/dialer/mod.rs",
+        from: "self.index = None;",
+        to: "self.index = (!self.stops().is_empty()).then_some(0);",
+        expect_red: "invalidating_a_draft_never_selects_another_stop",
+        cargo_args: &["--test", "dialer"],
+    },
+    Mutation {
+        defect: "off-focus dial positions with identical labels collapse into one state",
+        file: "src/components/dialer/mod.rs",
+        from: ".and(self.position().unwrap_or(0))",
+        to: ".and(0)",
+        expect_red: "unfocused_drafts_with_identical_labels_keep_their_identity",
+        cargo_args: &["--test", "dialer"],
+    },
+    Mutation {
+        defect: "Esc applies a dial draft",
+        file: "src/components/dialer/mod.rs",
+        from: "return Flow::Close(false);",
+        to: "return Flow::Close(true);",
+        expect_red: "bounded_dialers_exhaust_every_stop_mask",
+        cargo_args: &["--test", "dialer"],
+    },
+    Mutation {
         defect: "filtering away every match hides the retained picker draft from exploration",
         file: "src/components/picker/presentation.rs",
         from: "self.draft.as_deref(),",
