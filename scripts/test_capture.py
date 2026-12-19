@@ -41,7 +41,7 @@ elif tool == "selected-vhs":
         assert os.environ["COLORTERM"] == "truecolor"
         assert os.environ["NEWTUI_DEMO_BIN"] == str(root / "build with spaces" / "actual-demo")
         name = Path(args[0]).stem
-        if name == "recursive_accordion":
+        if name in ("recursive_accordion", "live_session", "deployment"):
             assert os.environ["NEWTUI_CATALOG_BIN"] == str(root / "build with spaces" / "actual-newtui-catalog")
         if name != os.environ.get("MISSING_TAPE"):
             Path(f"demos/{name}.gif").write_text(f"fresh gif {name}")
@@ -121,12 +121,13 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual((self.root / "demos/b.gif").read_text(), "prior capture")
         self.assertFalse((self.root / "demos/captures/b.md").exists())
 
-    def test_recursive_accordion_records_the_catalog_executable(self):
-        name = "recursive_accordion"
-        (self.root / "demos" / f"{name}.tape").write_text(f"Output demos/{name}.gif\n")
-        result = self.capture(name)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.root / "demos" / f"{name}.png").is_file())
+    def test_full_screen_examples_record_the_catalog_executable(self):
+        for name in ("recursive_accordion", "live_session", "deployment"):
+            with self.subTest(name=name):
+                (self.root / "demos" / f"{name}.tape").write_text(f"Output demos/{name}.gif\n")
+                result = self.capture(name)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue((self.root / "demos" / f"{name}.png").is_file())
 
     def test_missing_fresh_output_cannot_be_hidden_by_an_old_recording(self):
         result = self.capture(MISSING_TAPE="b")
