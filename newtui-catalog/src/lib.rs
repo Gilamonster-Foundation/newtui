@@ -7,8 +7,8 @@ mod palette;
 
 use fixtures::{
     notice_text, settings_seed, BspPreview, CompoundPreview, DemoStream, DialerPreview,
-    DiffPreview, Entry, FoldPreview, Kind, LinkedPreview, ModalPreview, PickerPreview, Scenario,
-    ENTRIES,
+    DiffPreview, Documents, Entry, FoldPreview, Kind, LinkedPreview, ModalPreview, PickerPreview,
+    Scenario, ENTRIES,
 };
 use newtui::{
     components::settings_panel::SettingsPanel, ratatui_lines, Component, Flow, Key, WidgetOutput,
@@ -41,6 +41,7 @@ pub struct Catalog {
     picker: PickerPreview,
     dialer: DialerPreview,
     compound: CompoundPreview,
+    documents: Documents,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -75,6 +76,7 @@ impl Catalog {
             picker: PickerPreview::new(options.scenario),
             dialer: DialerPreview::new(options.scenario),
             compound: CompoundPreview::new(options.scenario),
+            documents: Documents::new(options.scenario),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -112,6 +114,7 @@ impl Catalog {
         self.picker = PickerPreview::new(self.scenario);
         self.dialer = DialerPreview::new(self.scenario);
         self.compound = CompoundPreview::new(self.scenario);
+        self.documents = Documents::new(self.scenario);
         self.stream.reset();
         self.notice_index = 0;
     }
@@ -163,6 +166,14 @@ impl Catalog {
 
     /// Returns true only when the catalog host should exit.
     pub fn handle(&mut self, event: KeyEvent) -> bool {
+        let documents = self.focused
+            && self
+                .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::DocTabs);
+        if documents && self.documents.confirming() {
+            self.documents.handle(map_key(event).unwrap_or(Key::Other));
+            return false;
+        }
         if event.code == KeyCode::Char('c') && event.modifiers.contains(KeyModifiers::CONTROL) {
             return true;
         }
@@ -244,6 +255,12 @@ impl Catalog {
                 }
                 _ => {}
             }
+        }
+        if documents {
+            if self.documents.handle(map_key(event).unwrap_or(Key::Other)) {
+                self.focused = false;
+            }
+            return false;
         }
         if self.focused {
             if self
@@ -499,6 +516,12 @@ impl Catalog {
         } else if self.focused
             && self
                 .selected_entry()
+                .is_some_and(|entry| entry.kind == Kind::DocTabs)
+        {
+            "DOCUMENTS   Tab / Shift-Tab switch · Ctrl-E view/edit · Ctrl-W close\nEnter discards only at a prompt · Esc keeps\nF1 catalog · F4 reset · Ctrl-C quit"
+        } else if self.focused
+            && self
+                .selected_entry()
                 .is_some_and(|entry| entry.kind == Kind::CompoundPicker)
         {
             "FORM   Tab / Shift-Tab field · ↑↓ browse · ←→ adjust\nEnter open or apply · Esc back or cancel · Ctrl-G example\nF1 catalog · F2 fixture · F4 reset · Ctrl-C quit"
@@ -637,6 +660,7 @@ impl Catalog {
                             | Kind::LinkedPanes
                             | Kind::FoldList
                             | Kind::Picker
+                            | Kind::DocTabs
                             | Kind::CompoundPicker
                             | Kind::Dialer => "  INTERACTIVE",
                             Kind::Bsp | Kind::Modal => "  LAYOUT PRIMITIVE",
@@ -735,6 +759,8 @@ impl Catalog {
                 Some(self.dialer.status())
             } else if entry.kind == Kind::CompoundPicker {
                 Some(self.compound.status())
+            } else if entry.kind == Kind::DocTabs {
+                Some(self.documents.status())
             } else if entry.kind == Kind::Modal {
                 Some(self.modal.status())
             } else if entry.kind == Kind::FoldList {
@@ -934,6 +960,11 @@ impl Catalog {
     }
 
     fn widget_output(&self, entry: &Entry, content: Rect) -> WidgetOutput {
+        if entry.kind == Kind::DocTabs {
+            return self
+                .documents
+                .output(content.width.into(), content.height.into());
+        }
         if entry.kind == Kind::CompoundPicker {
             return self
                 .compound
@@ -1488,6 +1519,30 @@ mod tests {
 
     fn press(catalog: &mut Catalog, code: KeyCode) -> bool {
         catalog.handle(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[test]
+    fn document_prompt_owns_even_an_unmapped_key() {
+        let mut host = Catalog::new(Options {
+            item: Kind::DocTabs,
+            width: 66,
+            ..Options::default()
+        });
+        let close = KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL);
+        press(&mut host, KeyCode::Enter);
+        host.handle(close);
+        let prompt = text(&render(&mut host, 140, 40));
+        assert!(
+            prompt.contains("Plan*!")
+                && prompt.contains("Ops* E")
+                && prompt.contains("Discard unsaved"),
+            "{prompt}"
+        );
+        press(&mut host, KeyCode::F(1));
+        assert!(host.focused && !host.documents.confirming());
+        host.handle(close);
+        press(&mut host, KeyCode::Enter);
+        assert!(!text(&render(&mut host, 140, 40)).contains("Ops* E"));
     }
 
     #[test]
