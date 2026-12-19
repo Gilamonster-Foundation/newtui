@@ -110,6 +110,75 @@ the requested and granted heights are shown inside the modal and below it. The
 host has no pointer, so `To` is not reachable from the catalog. No Python
 binding is claimed for this Rust primitive.
 
+<!-- component: accordion -->
+## `accordion` — live summaries
+
+<!-- demo: accordion = accordion -->
+[Tape](../demos/accordion.tape) · [GIF](../demos/accordion.gif) · [Animated PNG](../demos/accordion.png)
+
+An `Accordion` coordinates several open bodies. Each occurrence has a stable
+ID. Titles and host detail keys can repeat. Supply items in display order
+and replace the snapshot with `refresh` as work starts, grows or finishes.
+Duplicate IDs reject the entire update. Removal forgets the item's choices.
+If the focused item disappears, a surviving successor takes focus, then a
+predecessor. With no survivors, Tab selects the first new header.
+
+```rust
+use newtui::components::accordion::{Accordion, AccordionSpec, Item};
+use newtui::{Component, Key};
+
+let failure = Item::new("test", "Integration tests", "✗ 1 failed")
+    .detail("report", 12);
+let package = Item::new("pack", "Package artifacts", "◉ 4s")
+    .detail("output", 20).active(true);
+let mut jobs = Accordion::new(AccordionSpec::new(10, 3),
+    [failure.clone(), package]).unwrap();
+assert_eq!(jobs.window("pack"), Some(17..20));
+jobs.handle(Key::BackTab);
+jobs.handle(Key::Right);
+jobs.handle(Key::Down);
+
+jobs.refresh([failure,
+    Item::new("pack", "Package artifacts", "✓ 8s").detail("output", 40),
+    Item::new("deploy", "Deploy", "◉ 1s").detail("output", 4).active(true)
+]).unwrap();
+assert_eq!(jobs.selected_id(), Some("test"));
+assert_eq!(jobs.window("test"), Some(1..4));
+assert_eq!(jobs.window("pack"), Some(0..0));
+jobs.handle(Key::End);
+assert_eq!(jobs.selected_id(), Some("deploy"));
+```
+
+The default live policy opens a starting body at its tail and folds automatic
+windows on completion. Right pins a body open even if already expanded.
+Left keeps it shut across updates. Choose `OnFinish::Keep` to retain open
+bodies or `OnFinish::FoldAll` to close even manually opened bodies. The
+outer viewport tracks the last active occurrence in display order, falling
+back to the last item. New activity never takes keyboard focus. Moving to
+an older item pauses outer following. Scrolling away from a live tail pauses
+that body's following. End targets the latest item and resumes following
+without overriding a manual close.
+
+Tab and Shift-Tab move between headers. Up, Down and page keys scroll the
+selected body first, then move through the list at the boundary. Enter, Space
+or `click(viewport_row)` toggles a header. Use `dispatch` for typed actions.
+On an open `Item::child`, **i** enters the child and `Action::Child` routes
+keys by occurrence ID. Escape returns to the header, then to the enclosing
+component. The [deployment example](../examples/support/accordion.rs) uses
+another Accordion for per-host results.
+
+The host owns retention, wrapping, styles and effects. A row anchor is an
+index into the current wrapped body. Report updated counts after rewrapping.
+`window` returns a bounded range, empty when folded or empty, and `None`
+for missing detail. `layout` projects [FoldList](#fold_list--frames-that-unfold-inside-a-window)
+rows with one header per collapsed item. `output` asks the host only for
+visible source rows. `draw` adds a Ratatui frame and palette with the
+`ratatui` feature. [Exhaustive tests](../tests/accordion_explorer.rs) exercise
+reorders, live transitions, manual choices and zero-height viewports.
+
+Run `just catalog --item accordion --width 72 --animate` and press Enter to
+explore. The [standalone demo](../demos/README.md#try-the-accordion) also supports mouse clicks.
+
 <!-- component: doc_tabs -->
 ## `doc_tabs` — document tabs
 
