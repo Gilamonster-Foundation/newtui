@@ -76,6 +76,30 @@ Press End to resume following. All work is simulated in memory.
 | p / . / r | Pause or resume, advance one second, replay |
 | n / q | Toggle a narrow list or quit |
 
+## Try the recursive Accordion
+
+```sh
+just catalog --item recursive_accordion
+```
+
+In `just catalog`, search for `recursive`, press Enter to keep the search,
+then press `c` on Accordion. The demo fills the terminal. A tall window
+shows all three levels at once.
+
+- Press `i` twice to enter the vertical CompoundPicker. Right changes Canary
+  to Full rollout and hides Traffic share. Left restores it. Tab moves to
+  the next field. Type in Region to filter, then press Enter to apply the
+  settings to the simulated charts.
+- From Rollout settings, press Tab then `i` to enter Runbook. Tab switches
+  Markdown documents. Ctrl+E toggles editing and Ctrl+S saves in memory.
+- Esc returns one level. On a header, use Tab to move, Enter to fold or
+  reopen, and `i` to enter. Try Telemetry → Gateway traffic and fold
+  Inbound while Outbound keeps moving. Press `p` on a header to pause.
+- F1 returns to the catalog. Press `c` to resume or F4 in the demo to reset.
+
+[Watch the recording](recursive_accordion.gif) or regenerate it with
+`just demo recursive_accordion`.
+
 ## Try document tabs
 
 ```sh
@@ -161,6 +185,7 @@ and the test are describing the same component:
 | Demo | Shows |
 |---|---|
 | `accordion` | Read a CI failure during live completion, then inspect a nested deployment log |
+| `recursive_accordion` | Change a rollout, read a runbook and fold individual graphs inside a nested Accordion |
 | `doc_tabs` | Runbooks, Markdown editing, clean reload, stale warnings and confirmed discard |
 | `compound_picker` | Pair selection, narrow summaries, cancellation, dependent zones and a nested dial with one final confirmation |
 | `dialer` | Two independent settings, compact positions and a simulated approval with scope preview, cancellation and explicit denial |
