@@ -58,6 +58,30 @@ struct Mutation {
 /// several, when there is more than one way to break the thing it holds.
 const MUTATIONS: &[Mutation] = &[
     Mutation {
+        defect: "completing a live job steals keyboard focus from the failure",
+        file: "src/components/accordion/mod.rs",
+        from: "if initial && !self.items.is_empty() {",
+        to: "if !self.items.is_empty() {",
+        expect_red: "failure_stays_anchored_while_other_jobs_finish",
+        cargo_args: &["--test", "accordion"],
+    },
+    Mutation {
+        defect: "a refresh treats an explicit close as permission to reopen on start",
+        file: "src/components/accordion/spec.rs",
+        from: "r.expanded = r.manual.unwrap_or(spec.expand_on_start);",
+        to: "r.expanded = spec.expand_on_start;",
+        expect_red: "manual_choices_belong_to_occurrences",
+        cargo_args: &["--test", "accordion"],
+    },
+    Mutation {
+        defect: "an opening key loses its override when the window was automatic",
+        file: "src/components/accordion/input.rs",
+        from: "self.readings[i].manual = Some(open);",
+        to: "self.readings[i].manual = None;",
+        expect_red: "small_live_accordions_exhaust_their_graphs",
+        cargo_args: &["--test", "accordion_explorer"],
+    },
+    Mutation {
         defect: "a second close shortcut discards the pending edits",
         file: "src/components/doc_tabs.rs",
         from: "if key == Key::Enter {",
