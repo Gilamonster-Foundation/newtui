@@ -5,7 +5,7 @@ collected into a reusable Rust library.
 
 **Available in newtui:** the settings panel; sparkline, butterfly, butterfly history,
 heat meter, gauge, bar, core grid, plan checklist and diff display; linked pane navigation;
-folding output frames;
+[searchable pickers](CATALOG.md#picker--search-and-preview-a-single-choice), folding output frames,
 ratio BSP panel geometry; the modal height policy; the optional
 ratatui adapter; Python bindings; and the
 [component API](../src/component.rs), [view data](../src/view.rs) and
