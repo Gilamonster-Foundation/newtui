@@ -58,6 +58,38 @@ struct Mutation {
 /// several, when there is more than one way to break the thing it holds.
 const MUTATIONS: &[Mutation] = &[
     Mutation {
+        defect: "a hidden field leaks its prior draft into the root result",
+        file: "src/components/compound_picker/mod.rs",
+        from: "if !self.active {",
+        to: "if false {",
+        expect_red: "hidden_effort_cannot_leak_into_the_result",
+        cargo_args: &["--test","compound_picker"],
+    },
+    Mutation {
+        defect: "a dependency change silently selects the first zone",
+        file: "src/components/compound_picker/mod.rs",
+        from: "Control::Picker(p) => p.refresh(catalog),",
+        to: "Control::Picker(p) => { p.refresh(catalog); p.browse(crate::Key::Down); },",
+        expect_red: "changed_region_requires_deliberate_zone_reselection",
+        cargo_args: &["--test","compound_dependencies"],
+    },
+    Mutation {
+        defect: "Esc commits the form instead of discarding the draft",
+        file: "src/components/compound_picker/input.rs",
+        from: "return Flow::Close(false);",
+        to: "return Flow::Close(true);",
+        expect_red: "bounded_compound_forms_exhaust_their_graphs",
+        cargo_args: &["--test","compound_explorer"],
+    },
+    Mutation {
+        defect: "identical labels erase the off-focus child state",
+        file: "src/components/compound_picker/presentation.rs",
+        from: "Fingerprint::compound(self.view(), children)",
+        to: "Fingerprint::compound(self.view(), { let _: Vec<Fingerprint> = children; Vec::new() })",
+        expect_red: "identical_labels_retain_hidden_queries_and_choice_ids",
+        cargo_args: &["--test","compound_explorer"],
+    },
+    Mutation {
         defect: "losing the draft silently selects the first dial stop",
         file: "src/components/dialer/mod.rs",
         from: "self.index = None;",
