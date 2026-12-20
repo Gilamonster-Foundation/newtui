@@ -1,6 +1,9 @@
 //! Each input has one receiver. The host decides what an edit or submit does.
-use super::{Address, Control, Runtime};
-use crate::{components::accordion::Action, Key};
+use super::{Accordion, Address, Control, Runtime};
+use crate::{
+    components::accordion::{Action, Command},
+    Key, Keymap,
+};
 
 /// Result of one keyboard or pointer event.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +70,51 @@ impl Intent {
 impl Runtime {
     /// Route a key after the host has handled its own shortcuts and modals.
     pub fn dispatch(&mut self, key: Key) -> Intent {
+        self.list_input(|list| list.dispatch(key))
+            .unwrap_or_else(|| self.other_input(key))
+    }
+
+    /// Route a key with custom list controls. Other regions, especially
+    /// text inputs, keep their own keyboard handling.
+    pub fn dispatch_with(&mut self, key: Key, keys: &Keymap<Key, Command>) -> Intent {
+        self.list_input(|list| list.dispatch_with(key, keys))
+            .unwrap_or_else(|| self.other_input(key))
+    }
+
+    /// Send a logical command only if an accordion has focus.
+    pub fn list_command(&mut self, command: Command) -> Intent {
+        self.list_input(|list| list.command(command))
+            .unwrap_or_else(Intent::unhandled)
+    }
+
+    fn list_input(&mut self, apply: impl FnOnce(&mut Accordion) -> Action) -> Option<Intent> {
+        let id = self.trail.last()?;
+        let list = self.lists.get_mut(id)?;
+        let child = list.focused_child().map(str::to_owned);
+        let action = apply(list);
+        let intent = match action {
+            Action::Returned => Intent {
+                target: Some(Address {
+                    node: id.clone(),
+                    occurrence: child,
+                }),
+                effect: Effect::Returned,
+            },
+            Action::Leave => Intent {
+                target: Some(Address::node(id)),
+                effect: if self.back() {
+                    Effect::Returned
+                } else {
+                    Effect::Leave
+                },
+            },
+            _ => Intent::list(id, list.selected_id(), action),
+        };
+        self.arrange();
+        Some(intent)
+    }
+
+    fn other_input(&mut self, key: Key) -> Intent {
         let target = self.focus_path().pop();
         if key == Key::Esc {
             return Intent {
@@ -81,12 +129,6 @@ impl Runtime {
         let Some(id) = self.trail.last() else {
             return Intent::unhandled();
         };
-        if let Some(list) = self.lists.get_mut(id) {
-            let action = list.dispatch(key);
-            let result = Intent::list(id, list.selected_id(), action);
-            self.arrange();
-            return result;
-        }
         let effect = match self.layout.node(id).map(|n| &n.control) {
             Some(Control::Input { .. }) if !self.region(id).is_some_and(|p| p.enabled) => {
                 Effect::Blocked
