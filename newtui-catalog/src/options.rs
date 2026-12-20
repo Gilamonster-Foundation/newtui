@@ -6,7 +6,7 @@ use newtui::{DiffGeometry, Key};
 
 pub const HELP: &str = "newtui-catalog — Shawn's custom TUI widgets\n\n\
 Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]\n\n\
-  --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, checklist, diff, bsp, modal, linked_panes, fold_list, picker, dialer, compound_picker, doc_tabs, accordion\n\
+  --item       settings_panel, sparkline, butterfly, butterfly_history, heat_meter, gauge, bar, core_grid, checklist, diff, bsp, modal, frame, linked_panes, fold_list, picker, dialer, compound_picker, doc_tabs, accordion\n\
                Use --item recursive_accordion to open the full-screen Accordion demo.\n\
                Use --item live_session or --item deployment for the two-layout tour.\n\
   --layout     Load a local JSON or YAML demo definition instead of a built-in item\n\
