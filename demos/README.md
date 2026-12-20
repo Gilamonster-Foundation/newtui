@@ -85,6 +85,10 @@ just catalog --layout demos/layouts/session.yaml
 just catalog --layout demos/layouts/session-scroll.yaml --ascii --theme light
 ```
 
+[Read and run these layouts in Markdown](runbooks/README.md). The catalog
+can explicitly load a marked YAML block, annotated sections or a small
+Mermaid diagram and its bindings with `--runbook`.
+
 The offline tour alternates between a [session](live_session.gif) and a
 [deployment](deployment.gif). In the catalog, search for `live session`,
 press Enter, then `l` on Accordion. All prompts and activity stay in memory.

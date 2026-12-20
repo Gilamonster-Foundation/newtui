@@ -10,6 +10,7 @@ Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]
                Use --item recursive_accordion to open the full-screen Accordion demo.\n\
                Use --item live_session or --item deployment for the two-layout tour.\n\
   --layout     Load a local JSON or YAML demo definition instead of a built-in item\n\
+  --runbook    Load a local Markdown runbook with explicit layout markers\n\
   --ascii      Start the session or deployment tour with ASCII handles\n\
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
@@ -139,6 +140,7 @@ impl Options {
                 flag.as_str(),
                 "--item"
                     | "--layout"
+                    | "--runbook"
                     | "--scenario"
                     | "--theme"
                     | "--width"
@@ -151,10 +153,11 @@ impl Options {
             }
             let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
             match flag.as_str() {
-                "--item" | "--layout" => {
+                "--item" | "--layout" | "--runbook" => {
                     options.recursive = value == "recursive_accordion";
                     options.live = match (flag.as_str(), value.as_str()) {
                         ("--layout", path) => Some(Definition::read(path)?),
+                        ("--runbook", path) => Some(Definition::read_runbook(path)?),
                         (_, "live_session") => Some(Definition::session()),
                         (_, "deployment") => Some(Definition::deployment()),
                         _ => None,
