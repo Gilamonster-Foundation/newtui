@@ -154,7 +154,7 @@ impl Demo {
         y += size.body;
         s.plan_view(&mut c, y, size.plan);
         y += size.plan;
-        s.input(&mut c, y, size.editor);
+        s.input(&mut c, y, size.editor, size.editor_top);
         if let Some(rect) = panel {
             c.area = rect;
             self.inspect_view(&mut c, size);
@@ -677,7 +677,7 @@ impl Scene {
         }
     }
 
-    fn input(&self, c: &mut Canvas<'_, '_>, y: usize, height: usize) {
+    fn input(&self, c: &mut Canvas<'_, '_>, y: usize, height: usize, first: usize) {
         if height == 0 {
             return;
         }
@@ -687,7 +687,6 @@ impl Scene {
         let focused = self.focus == Focus::Input && enabled;
         let rows = wrap(&editor.text, c.width().saturating_sub(6));
         let caret = locate(&rows, editor.cursor);
-        let first = (caret + 1).saturating_sub(height);
         let hint = if !enabled {
             "Starting...    input disabled"
         } else if self.def.input == Input::Filter {

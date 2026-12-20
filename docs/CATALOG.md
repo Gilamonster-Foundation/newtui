@@ -70,6 +70,39 @@ rejected NaN edit. The host composes existing widget fixtures inside the returne
 rectangles and shows complete geometry status outside tiny previews. No Python
 layout binding is claimed by this Rust primitive.
 
+<!-- layout: frame -->
+## `frame` — vertical frame
+
+<!-- demo: frame = live_session -->
+Demo: [tape](../demos/live_session.tape) · [GIF](../demos/live_session.gif) · [animated PNG](../demos/live_session.png)
+
+Launch `just catalog --item frame` and press Enter. F6 switches between a
+banner that stays as a compact status line and one that scrolls out of view.
+The same geometry holds a filter in the deployment console.
+
+`Frame::project` fits the measured regions to a terminal rectangle. Give it
+`Anchor::Flow(0)` at launch, `Anchor::Tail` while following work or
+`Anchor::Body(row)` after mapping a retained logical position to its new
+wrapped row. Keep that position in the host when a temporary resize clips it.
+The projection supplies half-open source ranges and hit targets. A host may
+apply BSP layout within any resulting region.
+
+```rust
+use newtui::layout::{frame::{Anchor, Editor, Frame}, Rect};
+let layout = Frame {
+    banner: 4,
+    body: Some(80),
+    accessory: 1,
+    editor: Some(Editor { rows: 2, max_rows: 3, cursor: 1 }),
+    ..Frame::default()
+};
+let area = Rect { width: 80, height: 24, ..Rect::default() };
+let view = layout.project(area, Anchor::Tail);
+assert!(view.compact);
+assert_eq!(view.body.rows, 60..80);
+assert_eq!(view.editor.area.y, 22);
+```
+
 <!-- layout: modal -->
 ## `modal` — modal height
 
