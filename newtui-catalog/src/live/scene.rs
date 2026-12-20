@@ -1,7 +1,7 @@
 //! Application state. Occurrences and explicit folds belong to Accordion.
 //! The host retains text and maps a reader's source byte through each rewrap.
 use super::{
-    definition::{Definition, Input, Pin},
+    definition::Definition,
     story::{self, Entry, Kind, RESULTS, STEPS},
     text::{locate, wrap, Editor, Row},
 };
@@ -64,7 +64,11 @@ impl Scene {
         story::progress(self.elapsed())
     }
     pub fn has_plan(&self) -> bool {
-        self.def.above_input.is_some() && self.started.is_some() && !self.dismissed
+        self.def
+            .child(newtui::interface::Slot::AboveInput)
+            .is_some()
+            && self.started.is_some()
+            && !self.dismissed
     }
     pub fn plan_open(&self) -> bool {
         self.plan.reading("steps").is_some_and(|r| r.expanded)
@@ -96,7 +100,7 @@ impl Scene {
         if !self.ready() || self.editor.text.trim().is_empty() {
             return;
         }
-        if self.def.input == Input::Draft {
+        if !self.def.hosts() {
             self.prompts.push(std::mem::take(&mut self.editor).text);
             self.started.get_or_insert(self.tick);
             self.refresh();
@@ -282,7 +286,7 @@ impl Scene {
         let initial = self.started.is_none()
             && (!self.ready() || (self.def.hosts() && self.editor.text.is_empty()));
         let launch_cap =
-            rest.saturating_sub(5) * usize::from(self.def.history.window_percent) / 100;
+            rest.saturating_sub(5) * usize::from(self.def.policy().window_percent) / 100;
         let launch_rows = self
             .entries
             .iter()
@@ -292,10 +296,7 @@ impl Scene {
         let at_start = self.show_top || (initial && launch_rows < launch_cap);
         let frame = Frame {
             banner: if rest >= 12 && width >= 45 { 5 } else { 1 },
-            pin: match self.def.banner {
-                Pin::OnReach => newtui::interface::Pin::OnReach,
-                Pin::Scroll => newtui::interface::Pin::Scroll,
-            },
+            pin: self.def.pin(),
             body: Some(launch_rows),
             accessory: if !self.has_plan() {
                 0
@@ -327,10 +328,7 @@ impl Scene {
         let banner = usize::from(projection.banner.area.height);
         let editor = usize::from(projection.editor.area.height);
         let plan = usize::from(projection.accessory.area.height);
-        let cap = (body * usize::from(self.def.history.window_percent) / 100)
-            .max(2)
-            .min(body)
-            .saturating_sub(1);
+        let cap = self.def.policy().detail_rows(body);
         FrameSize {
             banner,
             body,
@@ -354,7 +352,7 @@ impl Scene {
         } else {
             rows.len()
         };
-        let preview = usize::from(self.def.history.preview_rows);
+        let preview = usize::from(self.def.policy().preview_rows);
         let len = match e.kind {
             Kind::Job | Kind::Table if !open => 0,
             Kind::Job | Kind::Table => frame.cap,
