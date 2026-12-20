@@ -48,6 +48,7 @@ pub struct Catalog {
     recursive: recursive_accordion::Demo,
     recursive_open: bool,
     live: Option<live::Demo>,
+    live_keys: live::Shortcuts,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -86,9 +87,12 @@ impl Catalog {
             accordion: AccordionPreview::new(options.scenario),
             recursive: recursive_accordion::Demo::new(),
             recursive_open: options.recursive,
-            live: options
-                .live
-                .map(|layout| live::Demo::new(layout, options.theme).with_ascii(options.ascii)),
+            live: options.live.map(|layout| {
+                live::Demo::new(layout, options.theme)
+                    .with_ascii(options.ascii)
+                    .with_keys(options.live_keys.clone())
+            }),
+            live_keys: options.live_keys,
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -200,16 +204,16 @@ impl Catalog {
             self.documents.handle(map_key(event).unwrap_or(Key::Other));
             return false;
         }
-        if event.code == KeyCode::Char('c') && event.modifiers.contains(KeyModifiers::CONTROL) {
-            return true;
-        }
         if let Some(demo) = &mut self.live {
-            if event.code == KeyCode::F(1) {
-                self.live = None;
-            } else {
-                demo.handle(event);
+            match demo.handle(event) {
+                live::Response::Quit => return true,
+                live::Response::Catalog => self.live = None,
+                live::Response::Stay => {}
             }
             return false;
+        }
+        if event.code == KeyCode::Char('c') && event.modifiers.contains(KeyModifiers::CONTROL) {
+            return true;
         }
         if self.recursive_open {
             match event.code {
@@ -261,7 +265,10 @@ impl Catalog {
                         .is_some_and(|e| e.kind == Kind::Accordion) =>
             {
                 self.focused = false;
-                self.live = Some(live::Demo::new(live::Definition::session(), self.theme));
+                self.live = Some(
+                    live::Demo::new(live::Definition::session(), self.theme)
+                        .with_keys(self.live_keys.clone()),
+                );
                 return false;
             }
             KeyCode::Char('c')
@@ -511,7 +518,10 @@ impl Catalog {
             KeyCode::Left => self.resize(false),
             KeyCode::Right => self.resize(true),
             KeyCode::Enter if self.selected_entry().is_some_and(|e| e.kind == Kind::Frame) => {
-                self.live = Some(live::Demo::new(live::Definition::session(), self.theme));
+                self.live = Some(
+                    live::Demo::new(live::Definition::session(), self.theme)
+                        .with_keys(self.live_keys.clone()),
+                );
             }
             KeyCode::Enter => self.focused = self.selected_entry().is_some(),
             KeyCode::Char('/') => self.searching = true,
