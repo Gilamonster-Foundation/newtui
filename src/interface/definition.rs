@@ -30,6 +30,11 @@ impl Address {
 
 /// Exclusive regions of a vertical frame, in screen order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "layout-documents",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "snake_case")
+)]
 pub enum Slot {
     /// A status or host banner.
     Header,
@@ -43,6 +48,11 @@ pub enum Slot {
 
 /// Banner behavior as content scrolls past its leading edge.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "layout-documents",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "snake_case")
+)]
 pub enum Pin {
     /// Collapse to a status row at the top.
     #[default]
@@ -53,6 +63,11 @@ pub enum Pin {
 
 /// Semantic presentation. The host chooses concrete colors and glyphs.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "layout-documents",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "snake_case")
+)]
 pub enum Role {
     /// Use the host's default for the control.
     #[default]
@@ -69,6 +84,7 @@ pub enum Role {
 
 /// Presentation choices shared by lists of live and authored entries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "layout-documents", derive(serde::Serialize))]
 pub struct Policy {
     /// Maximum share of available body height for each live spill, including its handle.
     pub window_percent: u8,
@@ -102,8 +118,17 @@ impl Default for Policy {
 /// Every supported control. A control can only refer to a named source.
 /// Hosts bind interactive children without placing callbacks in the tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "layout-documents",
+    derive(serde::Serialize),
+    serde(tag = "kind", rename_all = "snake_case")
+)]
 pub enum Control {
     /// Ordered children. Each occupies a distinct slot.
+    #[cfg_attr(
+        feature = "layout-documents",
+        serde(serialize_with = "super::documents::children")
+    )]
     Frame(Vec<Node>),
     /// Full banner with an optional compact presentation.
     Status {
@@ -117,6 +142,7 @@ pub enum Control {
         /// Host entries, which may be shared by other instances.
         source: String,
         /// Per-instance presentation choices.
+        #[cfg_attr(feature = "layout-documents", serde(flatten))]
         policy: Policy,
     },
     /// An editor owned by the host.
@@ -124,6 +150,10 @@ pub enum Control {
         /// Host editor binding.
         source: String,
         /// Optional flag which permits editing and submitting.
+        #[cfg_attr(
+            feature = "layout-documents",
+            serde(skip_serializing_if = "Option::is_none")
+        )]
         enabled: Option<String>,
         /// Maximum allocated height, including the first row.
         max_rows: u16,
@@ -151,18 +181,32 @@ impl Control {
 
 /// One instance. The same source can feed several distinct nodes.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "layout-documents", derive(serde::Serialize))]
 pub struct Node {
     /// Unique across the tree, even inside a nested frame.
     pub id: String,
     /// Placement in the parent. Only the root has no slot.
+    #[cfg_attr(
+        feature = "layout-documents",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
     pub slot: Option<Slot>,
     /// Optional presentation text, never an identifier.
+    #[cfg_attr(
+        feature = "layout-documents",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
     pub label: Option<String>,
     /// Semantic role.
     pub role: Role,
     /// Optional boolean binding controlling visibility.
+    #[cfg_attr(
+        feature = "layout-documents",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
     pub visible: Option<String>,
     /// The component and its local policies.
+    #[cfg_attr(feature = "layout-documents", serde(flatten))]
     pub control: Control,
 }
 
@@ -302,6 +346,7 @@ impl Node {
 
 /// A description without any live data or input effects.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "layout-documents", derive(serde::Serialize))]
 pub struct Definition {
     /// Schema version. The current version is 1.
     pub version: u32,
