@@ -1,5 +1,5 @@
-use super::{Accordion, FoldRow};
-use crate::{Component, Fingerprint, Flow, Key, Row, View};
+use super::{Accordion, Command, FoldRow};
+use crate::{Component, Fingerprint, Flow, Key, Keymap, Row, View};
 
 /// Immediate host-facing result. No event queue needs draining.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,12 +79,15 @@ impl Accordion {
         Action::Selected(self.items[i].id.clone())
     }
 
-    fn advance(&mut self, i: usize, key: Key) -> Action {
-        let forward = matches!(key, Key::Down | Key::PageDown | Key::Tab);
-        let page = matches!(key, Key::PageDown | Key::PageUp);
+    fn advance(&mut self, i: usize, command: Command) -> Action {
+        let forward = matches!(
+            command,
+            Command::ScrollDown | Command::PageDown | Command::Next
+        );
+        let page = matches!(command, Command::PageDown | Command::PageUp);
         let cap = self.capacity(i);
         let reading = &mut self.readings[i];
-        if !matches!(key, Key::Tab | Key::BackTab)
+        if !matches!(command, Command::Next | Command::Previous)
             && self.presentations[i].scrollable(&self.items[i], *reading)
             && cap > 0
         {
@@ -115,26 +118,40 @@ impl Accordion {
         self.select(next)
     }
 
-    /// Drive a key and receive a typed action. Use this entry point for
-    /// composition. The first Escape leaves an entered body, the next exits.
+    /// Route one key with the default bindings.
     pub fn dispatch(&mut self, key: Key) -> Action {
-        if key == Key::Esc {
+        self.route(key, Command::lookup(key))
+    }
+
+    /// Use only the supplied bindings. Within an interactive child only
+    /// [`Command::Back`] belongs to the list. All other keys pass through intact.
+    pub fn dispatch_with(&mut self, key: Key, keys: &Keymap<Key, Command>) -> Action {
+        self.route(key, keys.get(&key).copied())
+    }
+
+    fn route(&mut self, key: Key, command: Option<Command>) -> Action {
+        if command != Some(Command::Back) {
+            if let Some(id) = self.focused_child() {
+                return Action::Child { id: id.into(), key };
+            }
+        }
+        command.map_or(Action::Ignored, |action| self.command(action))
+    }
+
+    /// Apply a logical request from a host, including pointer menus or
+    /// terminal shortcuts outside [`Key`]. A focused child owns its own input.
+    pub fn command(&mut self, command: Command) -> Action {
+        if command == Command::Back {
             return if std::mem::take(&mut self.child) {
                 Action::Returned
             } else {
                 Action::Leave
             };
         }
-        if self.items.is_empty() {
+        if self.items.is_empty() || self.child {
             return Action::Ignored;
         }
-        if let Some(id) = self.focused_child() {
-            return Action::Child {
-                id: id.to_string(),
-                key,
-            };
-        }
-        if key == Key::End {
+        if command == Command::Follow {
             let i = self.latest();
             self.following = true;
             self.selected = Some(i);
@@ -143,19 +160,24 @@ impl Accordion {
             return Action::Following;
         }
         let Some(i) = self.selected else {
-            return match key {
-                Key::Down | Key::Tab | Key::PageDown => self.select(0),
-                Key::Up | Key::BackTab | Key::PageUp => self.select(self.items.len() - 1),
+            return match command {
+                Command::ScrollDown | Command::Next | Command::PageDown => self.select(0),
+                Command::ScrollUp | Command::Previous | Command::PageUp => {
+                    self.select(self.items.len() - 1)
+                }
                 _ => Action::Ignored,
             };
         };
-        match key {
-            Key::Enter | Key::Char(' ') => self.expand(i, !self.readings[i].expanded),
-            Key::Left | Key::Right => self.expand(i, key == Key::Right),
-            Key::Tab | Key::BackTab | Key::Up | Key::Down | Key::PageUp | Key::PageDown => {
-                self.advance(i, key)
-            }
-            Key::Char('i') if self.can_enter(i) => {
+        match command {
+            Command::Toggle => self.expand(i, !self.readings[i].expanded),
+            Command::Collapse | Command::Expand => self.expand(i, command == Command::Expand),
+            Command::Next
+            | Command::Previous
+            | Command::ScrollUp
+            | Command::ScrollDown
+            | Command::PageUp
+            | Command::PageDown => self.advance(i, command),
+            Command::EnterChild if self.can_enter(i) => {
                 self.child = true;
                 self.following = false;
                 self.reflow(None);
@@ -164,18 +186,14 @@ impl Accordion {
             _ => Action::Ignored,
         }
     }
-}
 
-impl Component for Accordion {
-    fn handle(&mut self, key: Key) -> Flow {
-        if self.dispatch(key) == Action::Leave {
-            Flow::Close(false)
-        } else {
-            Flow::Stay
-        }
+    /// Build the footer from the same map that handles the user's keys.
+    #[must_use]
+    pub fn view_with(&self, keys: &Keymap<Key, Command>) -> View {
+        self.describe(|command| keys.keys_for(&command).next().copied())
     }
 
-    fn view(&self) -> View {
+    fn describe(&self, primary: impl Fn(Command) -> Option<Key>) -> View {
         let mut view = View::titled("Accordion");
         for (i, (item, r)) in self.items.iter().zip(&self.readings).enumerate() {
             let state = if item.detail.is_none() {
@@ -197,12 +215,32 @@ impl Component for Accordion {
             view = view.row(row);
         }
         view.footer(if self.child {
-            "Esc returns to header"
+            primary(Command::Back).map_or_else(
+                || "Inside detail".into(),
+                |k| format!("{k} returns to header"),
+            )
         } else if self.following {
-            "Following latest"
+            "Following latest".into()
         } else {
-            "Reading   End follows latest"
+            primary(Command::Follow).map_or_else(
+                || "Reading".into(),
+                |k| format!("Reading   {k} follows latest"),
+            )
         })
+    }
+}
+
+impl Component for Accordion {
+    fn handle(&mut self, key: Key) -> Flow {
+        if self.dispatch(key) == Action::Leave {
+            Flow::Close(false)
+        } else {
+            Flow::Stay
+        }
+    }
+
+    fn view(&self) -> View {
+        self.describe(Command::primary)
     }
 
     fn fingerprint(&self) -> Fingerprint {
