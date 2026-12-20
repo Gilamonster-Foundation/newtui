@@ -41,6 +41,8 @@ Use `just catalog-capture` to reproduce the screenshots and recordings.
 
 ## Use the core
 
+[Assemble an interface in Rust](docs/interface.md) using typed controls and named host data.
+
 ```sh
 cargo add newtui --git https://github.com/Gilamonster-Foundation/newtui
 ```
