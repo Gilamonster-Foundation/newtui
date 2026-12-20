@@ -15,7 +15,7 @@ fn screen(demo: &mut Demo, w: u16, h: u16) -> String {
         .join("\n")
 }
 fn press(d: &mut Demo, key: KeyCode) {
-    d.handle(KeyEvent::new(key, KeyModifiers::NONE))
+    d.handle(KeyEvent::new(key, KeyModifiers::NONE));
 }
 
 #[test]
@@ -351,3 +351,167 @@ fn invalid_docs_fail_closed() {
 }
 
 mod replay;
+
+#[test]
+fn the_live_host_uses_only_the_configured_actions_and_shows_their_keys() {
+    use crate::{options::Options, Catalog};
+    use KeyCode::*;
+    let options = Options::parse(
+        [
+            "--item",
+            "live_session",
+            "--bind",
+            "previous=k",
+            "--bind",
+            "next=j",
+            "--bind",
+            "toggle=o",
+            "--bind",
+            "back=q",
+            "--bind",
+            "history=Alt+h",
+            "--bind",
+            "submit=Ctrl+s",
+            "--bind",
+            "help=F12",
+            "--bind",
+            "pause=Ctrl+p",
+            "--bind",
+            "catalog=Alt+b",
+            "--bind",
+            "quit=Alt+x",
+            "--bind",
+            "theme=none",
+        ]
+        .map(str::to_owned),
+    )
+    .unwrap();
+    let mut catalog = Catalog::new(options);
+    let d = catalog.live.as_mut().unwrap();
+    d.advance(28);
+    let initial = screen(d, 104, 46);
+    assert!(initial.contains("F12 keys") && initial.contains("Ctrl+p pause"));
+    assert!(!initial.contains("F10") && !initial.contains("F5 "));
+    for key in [
+        F(1),
+        F(3),
+        F(5),
+        F(10),
+        Char('j'),
+        Char('k'),
+        Char('q'),
+        Char('o'),
+        Tab,
+        Enter,
+    ] {
+        press(d, key);
+    }
+    assert_eq!(d.current.editor.text, "jkqo");
+    assert!(!d.guide && !d.paused && d.theme == Theme::Dark);
+    assert!(screen(d, 112, 48).contains("Ctrl+s send"));
+    d.handle(KeyEvent::new(Char('p'), KeyModifiers::CONTROL));
+    assert!(d.paused);
+    d.handle(KeyEvent::new(Char('h'), KeyModifiers::ALT));
+    assert_eq!(d.current.focus(), Focus::History);
+    for k in [Enter, Char(' '), Esc] {
+        press(d, k);
+    }
+    assert_eq!(d.current.focus(), Focus::History);
+    assert!(!d.current.history().reading("startup").unwrap().expanded);
+    press(d, Char('o'));
+    assert!(d.current.history().reading("startup").unwrap().expanded);
+    press(d, F(12));
+    let guide = screen(d, 112, 52);
+    for label in ["Alt+h", "Alt+b", "Ctrl+s", "Alt+x", "q to return"] {
+        assert!(guide.contains(label), "{label}: {guide}");
+    }
+    assert!(!guide.contains("Shift+Tab Previous") && !guide.contains("F10 "));
+    press(d, Esc);
+    assert!(d.guide);
+    press(d, Char('q'));
+    press(d, Char('q'));
+    assert_eq!(d.current.focus(), Focus::Input);
+    assert!(!catalog.handle(KeyEvent::new(Char('c'), KeyModifiers::CONTROL)));
+    assert!(catalog.handle(KeyEvent::new(Char('x'), KeyModifiers::ALT)));
+    assert!(!catalog.handle(KeyEvent::new(Char('b'), KeyModifiers::ALT)));
+    assert!(catalog.live.is_none());
+}
+
+#[test]
+fn shortcut_errors_are_actionable_and_swaps_and_aliases_are_order_independent() {
+    use crate::options::Options;
+    for bad in [
+        "unknown=j",
+        "help",
+        "toggle=F42",
+        "next=Ctrl+many",
+        "quit=F1",
+        "quit=Meta++",
+        "back=",
+    ] {
+        let err = Options::parse(["--bind", bad].map(str::to_owned)).unwrap_err();
+        assert!(err.contains(bad.split('=').next().unwrap()), "{err}");
+    }
+    let opts = Options::parse(
+        [
+            "--bind",
+            "next=Shift+Tab",
+            "--bind",
+            "previous=Tab,k",
+            "--bind",
+            "help=Alt+F2",
+        ]
+        .map(str::to_owned),
+    )
+    .unwrap();
+    let mut d = Demo::new(Definition::deployment(), Theme::Light).with_keys(opts.live_keys);
+    d.advance(10);
+    press(&mut d, KeyCode::Char('k'));
+    let prev = d.current.history().selected_id().unwrap().to_owned();
+    d.handle(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
+    assert_ne!(d.current.history().selected_id(), Some(prev.as_str()));
+    press(&mut d, KeyCode::Tab);
+    assert_eq!(d.current.history().selected_id(), Some(prev.as_str()));
+    d.handle(KeyEvent::new(KeyCode::F(2), KeyModifiers::ALT));
+    assert!(d.guide && d.current.def.hosts());
+}
+
+#[test]
+fn terminal_spellings_and_aliases_keep_modifier_and_focus_boundaries() {
+    use super::keys::Shortcut as S;
+    use ratatui::crossterm::event::KeyEventKind;
+    use KeyCode::*;
+    let keys = Shortcuts::parse(&[
+        "pause=Ctrl+P",
+        "next=Plus,Comma,Shift+j",
+        "previous=BackTab",
+        "theme=none",
+    ])
+    .unwrap();
+    let control_p = KeyEvent::new(Char('p'), KeyModifiers::CONTROL);
+    assert_eq!(keys.resolve(control_p, true), Some(S::Pause));
+    assert_eq!(
+        keys.resolve(
+            KeyEvent {
+                kind: KeyEventKind::Release,
+                ..control_p
+            },
+            true
+        ),
+        None
+    );
+    for ch in ['+', ',', 'J'] {
+        let event = KeyEvent::new(Char(ch), KeyModifiers::NONE);
+        assert_eq!(keys.resolve(event, false), Some(S::Browse(Key::Tab)));
+        assert_eq!(keys.resolve(event, true), Some(S::Edit(Key::Char(ch))));
+    }
+    assert_eq!(keys.label(S::Theme), "off");
+    assert_eq!(
+        keys.resolve(KeyEvent::new(Char('j'), KeyModifiers::SHIFT), false),
+        Some(S::Browse(Key::Tab))
+    );
+    assert!(Shortcuts::parse(&["pause=Ctrl+Ctrl+P"]).is_err());
+    assert!(Shortcuts::parse(&["submit=F10"]).is_err());
+    assert!(Shortcuts::parse(&["pause=Enter"]).is_err());
+    assert!(Shortcuts::parse(&["toggle=Space", "open=Enter"]).is_ok());
+}
