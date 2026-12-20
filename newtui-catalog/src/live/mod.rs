@@ -54,15 +54,22 @@ impl Demo {
         }
     }
 
+    pub(super) fn with_ascii(mut self, ascii: bool) -> Self {
+        self.ascii = ascii;
+        self
+    }
+
     fn swap(&mut self) {
         std::mem::swap(&mut self.current, &mut self.other);
         self.current.size = self.other.size;
+        self.current.measure();
     }
 
     fn restart(&mut self) {
         let size = self.current.size;
         self.current = Scene::new(self.current.def.clone());
         self.current.size = size;
+        self.current.measure();
         self.tour = true;
         self.paused = false;
     }
@@ -100,7 +107,6 @@ impl Demo {
         let s = &mut self.current;
         match s.tick {
             30 => {
-                s.focus = Focus::History;
                 s.first();
                 s.key(Key::Right);
             }
@@ -114,7 +120,6 @@ impl Demo {
                 s.key(Key::Enter);
             }
             49 => {
-                s.focus = Focus::History;
                 s.first();
                 s.key(Key::Tab);
                 s.key(Key::Right);
@@ -131,7 +136,6 @@ impl Demo {
             }
             61 => s.editor.cursor = "Also check the ".len(),
             63 => {
-                s.focus = Focus::History;
                 s.first();
                 s.key(Key::Right);
             }
@@ -145,7 +149,6 @@ impl Demo {
         let s = &mut self.current;
         match s.tick {
             10 => {
-                s.focus = Focus::History;
                 s.first();
                 s.key(Key::Tab);
                 s.key(Key::Tab);
@@ -220,15 +223,17 @@ impl Demo {
                     return;
                 }
                 if !self.current.ready()
-                    && self.current.focus == Focus::Input
+                    && self.current.focus() == Focus::Input
                     && !matches!(key, Key::Tab | Key::BackTab | Key::Up | Key::PageUp)
                 {
                     return;
                 }
                 self.tour = false;
                 self.current.key(key);
+                return;
             }
         }
+        self.current.measure();
     }
 
     fn caption(&self) -> &'static str {
@@ -257,8 +262,8 @@ impl Demo {
             };
         }
         if !self.tour {
-            return match s.focus {
-                Focus::History if s.history.focused_child().is_some() => {
+            return match s.focus() {
+                Focus::History if s.history().focused_child().is_some() => {
                     "Results    Up/Down select a check    Esc return to host"
                 }
                 Focus::History => {
