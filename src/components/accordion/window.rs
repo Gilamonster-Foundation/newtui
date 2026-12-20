@@ -102,6 +102,44 @@ impl Presentation {
 }
 
 impl Accordion {
+    /// Whether the occurrence has a toggleable activity body or preview.
+    #[must_use]
+    pub fn can_toggle(&self, id: &str) -> bool {
+        self.index(id).is_some_and(|i| self.toggleable(i))
+    }
+
+    pub(super) fn toggleable(&self, i: usize) -> bool {
+        let item = &self.items[i];
+        let p = self.presentations[i];
+        item.detail.is_some() && (!p.inline(item) || p.disclosure_needed(item.rows()))
+    }
+
+    /// Whether this occurrence currently accepts local child input.
+    #[must_use]
+    pub fn can_focus_child(&self, id: &str) -> bool {
+        self.index(id).is_some_and(|i| self.can_enter(i))
+    }
+
+    /// Unclipped height of the current choices, before applying a new frame.
+    /// A host can decide whether to compact a banner without first mutating
+    /// the live list or disturbing a child at a provisional viewport size.
+    #[must_use]
+    pub fn natural_rows(&self) -> usize {
+        self.items.iter().enumerate().fold(0, |total, (i, item)| {
+            let p = self.presentations[i];
+            let count = if p.scrollable(item, self.readings[i]) {
+                item.rows()
+            } else if let Presentation::Authored { preview_rows } = p {
+                item.rows().min(usize::from(preview_rows))
+            } else {
+                0
+            };
+            total
+                .saturating_add(usize::from(!p.inline(item)))
+                .saturating_add(count)
+        })
+    }
+
     /// Entry metadata including an expired body or a headerless preview.
     #[must_use]
     pub fn entry_window(&self, id: &str) -> Option<EntryWindow> {
