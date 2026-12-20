@@ -33,13 +33,16 @@ fn both_documents_replay_the_rust_definition() {
         ),
     ] {
         let mut variants = [
-            def,
+            def.clone(),
             Definition::parse(json, false).unwrap(),
             Definition::parse(yaml, true).unwrap(),
         ]
         .map(|layout| {
+            assert_eq!(layout, def);
             layout
-                .ensure_content_id(&def.content_id().unwrap())
+                .bound()
+                .definition()
+                .ensure_content_id(&def.bound().definition().content_id().unwrap())
                 .unwrap();
             Demo::new(layout, Theme::Dark)
         });
@@ -292,7 +295,7 @@ fn no_region_overlaps_or_loses_the_editor_at_tiny_sizes() {
     assert_eq!(d.current.frame().body, before.body + 1);
     for percent in [60, 25, 40] {
         press(&mut d, KeyCode::F(7));
-        assert_eq!(d.current.def.history.window_percent, percent);
+        assert_eq!(d.current.def.policy().window_percent, percent);
         let f = d.current.frame();
         assert_eq!(f.cap + 1, f.body * usize::from(percent) / 100);
     }
@@ -315,7 +318,7 @@ fn pause_guide_ascii_and_restart_are_independent_of_text_input() {
     assert!(screen(&mut d, 100, 57).contains("window_percent: 40"));
     press(&mut d, F(3));
     press(&mut d, F(8));
-    assert_eq!(d.current.def.history.preview_rows, 0);
+    assert_eq!(d.current.def.policy().preview_rows, 0);
     press(&mut d, F(11));
     press(&mut d, Esc);
     screen(&mut d, 100, 57);
