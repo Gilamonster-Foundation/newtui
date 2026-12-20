@@ -49,6 +49,27 @@ on error. The active tree stays usable.
 Use `cargo test --test interface_definition --test leaf` to check the
 examples, malformed replacements and dependency boundary.
 
+## Mount one control
+
+Pass any one of these nodes to `Definition::new` without assigning a slot.
+Bind its named sources and call `Runtime::refresh` with the available area.
+The same node can later occupy a slot via `.at(Slot::Body)`.
+
+| Constructor | Host input and result |
+| --- | --- |
+| `Node::status("banner", "status", Pin::OnReach)` | Supply a measured height for `status` and paint the assigned rows. Pinning takes effect inside a frame. |
+| `Node::accordion("history", "events", Policy::default())` | Pass ordered entries under `events`. Use `list("history").unwrap().layout()` for the visible headers and body row indices. |
+| `Node::accordion("plan", "steps", Policy::default())` | A second instance has its own expansion and reading positions. Use `hide_when_empty` to release its space. |
+| `Node::gated_input("prompt", "draft", 3, "ready")` | Supply the wrapped height, cursor row and readiness flag. Route edits and accepted submissions to the host editor. |
+| `Node::input("query", "filter", 1)` | An always-enabled editor works as the deployment filter. |
+| `Node::host("results", "checks")` | Register a host source. Handle forwarded keys and clicks in that control. |
+| `Node::frame("screen", children)` | Assign slots to children. Read the resulting disjoint regions in the runtime snapshot. |
+
+For a table *inside* an activity, use `Item::child` and the child routing
+below. The [catalog replay](../demos/README.md#replay-and-verify) uses this
+form for Amsterdam. The [two Rust fixtures](../examples/support/live_layouts.rs)
+show the full bindings.
+
 ## Route events through the bound tree
 
 Keep the editor buffer and retained content in the host. Pass measurements,

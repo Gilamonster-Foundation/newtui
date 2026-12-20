@@ -140,6 +140,7 @@ impl Demo {
         }
         let mut c = Canvas { f, area, p };
         self.current.size = (c.width(), usize::from(area.height));
+        self.current.measure();
         let size = self.current.frame();
         self.transport(&mut c, size);
         if self.guide {
@@ -179,9 +180,9 @@ impl Demo {
         for (i, line) in s.def.outline().into_iter().enumerate() {
             c.plain(4 + i, p.base, vec![format!("  {line}").fg(p.body)]);
         }
-        let target = s.history.selected_id().unwrap_or("none");
-        let position = if s.history.focused_child().is_some() {
-            format!("Check {} / {}", s.result + 1, RESULTS.len())
+        let target = s.history().selected_id().unwrap_or("none");
+        let position = if s.history().focused_child().is_some() {
+            format!("Check {} / {}", s.result() + 1, RESULTS.len())
         } else if let Some(e) = s.entries.iter().find(|e| e.item.id == target) {
             let part = s.part(e, &size);
             if !part.open {
@@ -468,35 +469,23 @@ impl Scene {
             );
             return;
         }
-        let gap = usize::from(size.body >= 16);
-        let mut rows = Vec::new();
-        let mut count = 0;
-        let mut selected = 0..0;
-        for e in &self.entries {
-            let part = self.part(e, &size);
-            let range = count..count + part.height();
-            if self.history.selected_id() == Some(&e.item.id) {
-                selected = range.clone();
-            }
-            count = range.end + gap;
-            rows.push((e, range, part));
-        }
-        let limit = (count - gap).saturating_sub(size.body);
-        let top = if self.history.following() {
-            limit
-        } else {
-            selected
-                .end
-                .saturating_sub(size.body)
-                .min(selected.start)
-                .min(limit)
-        };
-        for (entry, range, part) in rows {
+        // One hit-test map and one drawing order, including partial rows
+        // at both edges. No second scroll calculation in the renderer.
+        use newtui::components::fold_list::FoldRow;
+        let history = self.history();
+        let mut parts = std::collections::BTreeMap::new();
+        for (dy, row) in history.layout().into_iter().take(size.body).enumerate() {
+            let (item, line) = match row {
+                FoldRow::Header { item, .. } => (item, None),
+                FoldRow::Body { item, line, .. } => (item, Some(line)),
+                FoldRow::Hint { .. } => continue,
+            };
+            let entry = &self.entries[item];
+            let part = parts.entry(item).or_insert_with(|| self.part(entry, &size));
+            let offset = line.map_or(0, |i| i - part.range.start + usize::from(part.header));
             let focus =
-                self.focus == Focus::History && self.history.selected_id() == Some(&entry.item.id);
-            for row in range.start.max(top)..range.end.min(top + size.body) {
-                self.entry_line(c, y + row - top, entry, &part, row - range.start, focus);
-            }
+                self.focus() == Focus::History && history.selected_id() == Some(&entry.item.id);
+            self.entry_line(c, y + dy, entry, part, offset, focus);
         }
     }
 
@@ -528,7 +517,7 @@ impl Scene {
                     right = format!("{a}-{b} / {n}");
                 }
             } else if e.kind == Kind::Table && part.open {
-                right = if self.history.focused_child().is_some() {
+                right = if self.history().focused_child().is_some() {
                     "Esc  return"
                 } else {
                     "i  inspect checks"
@@ -554,7 +543,7 @@ impl Scene {
         let i = part.range.start + row - usize::from(part.header);
         if e.kind == Kind::Table {
             let (name, result, value) = RESULTS[i];
-            let active = self.history.focused_child().is_some() && i == self.result;
+            let active = self.history().focused_child().is_some() && i == self.result();
             let color = if i >= 3 { p.bad } else { p.accent };
             let marker = if active { p.symbol("›", ">") } else { " " };
             let name_width = if c.width() >= 48 { 18 } else { 15 };
@@ -613,13 +602,19 @@ impl Scene {
             } else {
                 p.symbol("◆", "*")
             };
-            let more = part.rows.len() - part.range.end;
-            let hint = if row + 1 == part.range.len() && more > 0 {
-                format!("  {} {more} more ", p.fold(part.open))
-            } else {
-                String::new()
-            };
-            let text = clip(line.text, c.width().saturating_sub(4 + hint.width()));
+            let available = c.width().saturating_sub(4);
+            let handle = |more| format!("  {} {more} more ", p.fold(false));
+            let disclosure = self
+                .history()
+                .entry_window(&item.id)
+                .and_then(|window| {
+                    window.disclosure(available, line.text.width(), |n| handle(n).width())
+                })
+                .filter(|d| d.row == i);
+            let (cells, hint) = disclosure.map_or((available, String::new()), |d| {
+                (d.text_cells, handle(d.unread_rows))
+            });
+            let text = clip(line.text, cells);
             c.line(
                 y,
                 bg,
@@ -635,7 +630,7 @@ impl Scene {
         }
         let p = c.p;
         let done = self.progress();
-        let focus = self.focus == Focus::Plan;
+        let focus = self.focus() == Focus::Plan;
         let bg = if focus { p.focus } else { p.panel };
         let progress = (0..STEPS.len())
             .map(|i| {
@@ -658,7 +653,12 @@ impl Scene {
             ],
             format!(" {done} of 3 done  ").fg(p.body),
         );
-        for (i, step) in STEPS.iter().take(height - 1).enumerate() {
+        let range = self
+            .plan()
+            .and_then(|p| p.window("steps"))
+            .unwrap_or_default();
+        for (dy, i) in range.take(height - 1).enumerate() {
+            let step = &STEPS[i];
             let (mark, color) = if i < done {
                 (p.symbol("✓", "x"), p.accent)
             } else if i == done {
@@ -667,7 +667,7 @@ impl Scene {
                 (p.symbol("○", "o"), p.muted)
             };
             c.plain(
-                y + 1 + i,
+                y + 1 + dy,
                 bg,
                 vec![
                     format!("      {mark}  ").fg(color),
@@ -684,7 +684,7 @@ impl Scene {
         let p = c.p;
         let editor = &self.editor;
         let enabled = self.ready();
-        let focused = self.focus == Focus::Input && enabled;
+        let focused = self.focus() == Focus::Input && enabled;
         let rows = wrap(&editor.text, c.width().saturating_sub(6));
         let caret = locate(&rows, editor.cursor);
         let hint = if !enabled {

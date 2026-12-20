@@ -10,6 +10,7 @@ Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]
                Use --item recursive_accordion to open the full-screen Accordion demo.\n\
                Use --item live_session or --item deployment for the two-layout tour.\n\
   --layout     Load a local JSON or YAML demo definition instead of a built-in item\n\
+  --ascii      Start the session or deployment tour with ASCII handles\n\
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
   --width      Preview content columns, 1..200 (narrow starts at 8)\n\
@@ -66,6 +67,7 @@ pub struct Options {
     pub theme: Theme,
     pub width: u16,
     pub animate: bool,
+    pub ascii: bool,
     pub diff: DiffPreview,
     pub bsp: BspPreview,
     pub list: bool,
@@ -82,6 +84,7 @@ impl Default for Options {
             theme: Theme::Dark,
             width: 48,
             animate: false,
+            ascii: false,
             diff: DiffPreview::default(),
             bsp: BspPreview::default(),
             list: false,
@@ -97,6 +100,10 @@ impl Options {
         let mut explicit_width = false;
         let mut shrunk = false;
         while let Some(flag) = args.next() {
+            if flag == "--ascii" {
+                options.ascii = true;
+                continue;
+            }
             if flag == "--animate" {
                 options.animate = true;
                 continue;

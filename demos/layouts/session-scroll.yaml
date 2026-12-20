@@ -1,0 +1,14 @@
+version: 1
+root:
+  id: session
+  kind: frame
+  children:
+    - { id: banner, slot: header, kind: status, source: status, pin: scroll }
+    - id: history
+      slot: body
+      kind: accordion
+      source: events
+      window_percent: 40
+      preview_rows: 3
+    - { id: plan, slot: above_input, kind: accordion, source: steps, hide_when_empty: true }
+    - { id: prompt, slot: footer, kind: input, source: draft, max_rows: 3, enabled: ready, role: input }

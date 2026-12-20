@@ -88,7 +88,7 @@ impl Catalog {
             recursive_open: options.recursive,
             live: options
                 .live
-                .map(|layout| live::Demo::new(layout, options.theme)),
+                .map(|layout| live::Demo::new(layout, options.theme).with_ascii(options.ascii)),
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
