@@ -148,6 +148,13 @@ impl Accordion {
                 Action::Leave
             };
         }
+        if let Command::Select(i) = command {
+            if i >= self.items.len() {
+                return Action::Ignored;
+            }
+            self.child = false;
+            return self.select(i);
+        }
         if self.items.is_empty() || self.child {
             return Action::Ignored;
         }

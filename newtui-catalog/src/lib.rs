@@ -49,6 +49,7 @@ pub struct Catalog {
     recursive_open: bool,
     live: Option<live::Demo>,
     live_keys: live::Shortcuts,
+    live_editor: newtui::editor::Edit,
     stream: DemoStream,
     animated: bool,
     notice_index: usize,
@@ -90,9 +91,12 @@ impl Catalog {
             live: options.live.map(|layout| {
                 live::Demo::new(layout, options.theme)
                     .with_ascii(options.ascii)
+                    .with_editor(options.live_editor)
+                    .with_fields(options.fields)
                     .with_keys(options.live_keys.clone())
             }),
             live_keys: options.live_keys,
+            live_editor: options.live_editor,
             stream: DemoStream::default(),
             animated: options.animate,
             notice_index: 0,
@@ -194,6 +198,27 @@ impl Catalog {
         self.reset();
     }
 
+    /// Capture mouse reports and bracketed paste while the live example owns the screen.
+    pub fn wants_live_input(&self) -> bool {
+        self.live.is_some()
+    }
+
+    /// Deliver a complete paste to the active input. No shortcut is replayed.
+    pub fn paste(&mut self, text: &str) -> bool {
+        self.live.as_mut().is_some_and(|demo| demo.paste(text))
+    }
+
+    /// Dispatch a terminal pointer event against the most recently drawn live frame.
+    /// The return value, as for `handle`, asks the host to exit.
+    pub fn mouse(&mut self, event: ratatui::crossterm::event::MouseEvent) -> bool {
+        match self.live.as_mut().map(|demo| demo.mouse(event)) {
+            Some(live::Response::Quit) => return true,
+            Some(live::Response::Catalog) => self.live = None,
+            _ => {}
+        }
+        false
+    }
+
     /// Returns true only when the catalog host should exit.
     pub fn handle(&mut self, event: KeyEvent) -> bool {
         let documents = self.focused
@@ -267,7 +292,8 @@ impl Catalog {
                 self.focused = false;
                 self.live = Some(
                     live::Demo::new(live::Definition::session(), self.theme)
-                        .with_keys(self.live_keys.clone()),
+                        .with_keys(self.live_keys.clone())
+                        .with_editor(self.live_editor),
                 );
                 return false;
             }
@@ -520,7 +546,8 @@ impl Catalog {
             KeyCode::Enter if self.selected_entry().is_some_and(|e| e.kind == Kind::Frame) => {
                 self.live = Some(
                     live::Demo::new(live::Definition::session(), self.theme)
-                        .with_keys(self.live_keys.clone()),
+                        .with_keys(self.live_keys.clone())
+                        .with_editor(self.live_editor),
                 );
             }
             KeyCode::Enter => self.focused = self.selected_entry().is_some(),

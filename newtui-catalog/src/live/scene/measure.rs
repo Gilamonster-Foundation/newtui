@@ -73,7 +73,8 @@ impl Scene {
     pub fn measure(&mut self) {
         let (width, height) = self.size;
         let available = height - help_rows(height);
-        let lines = wrap(&self.editor.text, width.saturating_sub(6));
+        let draft = self.editor.text();
+        let lines = wrap(&draft, width.saturating_sub(6));
         let rest = available.saturating_sub(lines.len().clamp(1, 3));
         let mut inputs = Inputs::default();
         let metrics = &mut inputs.metrics;
@@ -94,14 +95,14 @@ impl Scene {
             source(Slot::Footer),
             Extent {
                 rows: lines.len(),
-                cursor: locate(&lines, self.editor.cursor),
+                cursor: locate(&lines, self.editor.cursor_byte()),
             },
         );
         metrics.flags.insert("ready".into(), self.ready());
         // Allow the opening banner to flow until the first live window
         // fills, even on a tall terminal. Home revisits it.
-        let initial = self.started.is_none()
-            && (!self.ready() || (self.def.hosts() && self.editor.text.is_empty()));
+        let initial =
+            self.started.is_none() && (!self.ready() || (self.def.hosts() && draft.is_empty()));
         let launch_cap =
             rest.saturating_sub(5) * usize::from(self.def.policy().window_percent) / 100;
         let launch_rows = self

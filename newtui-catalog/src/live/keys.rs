@@ -6,6 +6,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shortcut {
     Catalog,
+    Fields,
+    Mode,
     Quit,
     Switch,
     Theme,
@@ -25,6 +27,8 @@ use Shortcut::*;
 
 const DEFAULTS: &[(&str, Shortcut, &str)] = &[
     ("catalog", Catalog, "F1"),
+    ("fields", Fields, "Alt+e"),
+    ("mode", Mode, "Alt+m"),
     ("quit", Quit, "Ctrl+c"),
     ("switch", Switch, "F2"),
     ("theme", Theme, "F3"),
@@ -53,6 +57,7 @@ const DEFAULTS: &[(&str, Shortcut, &str)] = &[
     ("history", Edit(Key::Tab), "Tab,Up,PageUp"),
     ("plan", Edit(Key::BackTab), "Shift+Tab"),
     ("submit", Edit(Key::Enter), "Enter"),
+    ("escape", Edit(Key::Esc), "Esc"),
     ("newline", Edit(Key::Ctrl('j')), "Ctrl+j"),
     ("clear", Edit(Key::Ctrl('u')), "Ctrl+u"),
     ("left", Edit(Key::Left), "Left"),
@@ -243,6 +248,18 @@ impl Shortcuts {
             }
         }
         None
+    }
+
+    // A retired host binding must not silently turn into an edit command.
+    // Pass through only keys that never served the host in this context.
+    pub(super) fn preset_key(event: KeyEvent) -> bool {
+        static DEFAULTS: std::sync::OnceLock<Shortcuts> = std::sync::OnceLock::new();
+        event.kind != KeyEventKind::Release
+            && !matches!(event.code, KeyCode::F(_))
+            && DEFAULTS
+                .get_or_init(Self::default)
+                .resolve(event, true)
+                .is_none()
     }
 
     pub(super) fn label(&self, action: Shortcut) -> String {

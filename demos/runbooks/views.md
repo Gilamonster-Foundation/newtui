@@ -32,7 +32,7 @@ Press End to follow new activity. Press Esc to return to the editor.
 ## Terminal at 62 × 15
 
 ~~~text
- TOUR  Session offline            F2 swap  F5 pause  F10 keys
+ TOUR  Session offline                 Alt+e fields  F10 keys
   The editor stays at the bottom.
   NEWT    orchard / gateway    main               * Starting
    v  Starting session                            34-36 / 36

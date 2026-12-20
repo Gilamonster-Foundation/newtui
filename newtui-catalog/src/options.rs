@@ -2,7 +2,7 @@
 
 use crate::fixtures::{BspPreview, DiffPreview, Kind, Scenario};
 use crate::live::{Definition, Shortcuts};
-use newtui::{DiffGeometry, Key};
+use newtui::{editor::Edit, DiffGeometry, Key};
 
 pub const HELP: &str = "newtui-catalog — Shawn's custom TUI widgets\n\n\
 Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]\n\n\
@@ -15,7 +15,9 @@ Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
   --width      Preview content columns, 1..200 (narrow starts at 8)\n\
-  --bind       Live shortcut action=key, repeatable (next=j, previous=k, pause=Ctrl+p)\n\\
+  --item editor   Try three independently editable form fields beside a session\n\
+  --editor     Emacs (default), nano or vi for the live prompt and deployment filter\n\
+  --bind       Live shortcut action=key, repeatable (next=j, previous=k, pause=Ctrl+p)\n\
   --animate    Advance synthetic numeric samples every 250 ms\n\
   --geometry   Diff layout: unified, split, stat\n\
   --row-offset / --column-offset   Diff source window, starting at 0\n\
@@ -66,6 +68,8 @@ pub struct Options {
     pub recursive: bool,
     pub live: Option<Definition>,
     pub live_keys: Shortcuts,
+    pub live_editor: Edit,
+    pub fields: bool,
     pub scenario: Scenario,
     pub theme: Theme,
     pub width: u16,
@@ -84,6 +88,8 @@ impl Default for Options {
             recursive: false,
             live: None,
             live_keys: Shortcuts::default(),
+            live_editor: Edit::default(),
+            fields: false,
             scenario: Scenario::Normal,
             theme: Theme::Dark,
             width: 48,
@@ -105,6 +111,22 @@ impl Options {
         let mut explicit_width = false;
         let mut shrunk = false;
         while let Some(flag) = args.next() {
+            if flag == "--editor" {
+                let value = args
+                    .next()
+                    .ok_or_else(|| "--editor needs emacs, nano or vi".to_owned())?;
+                options.live_editor = match value.to_ascii_lowercase().as_str() {
+                    "emacs" => Edit::Emacs,
+                    "nano" => Edit::Nano,
+                    "vi" | "vim" => Edit::Vi,
+                    _ => {
+                        return Err(format!(
+                            "unknown editor '{value}', expected emacs, nano or vi"
+                        ))
+                    }
+                };
+                continue;
+            }
             if flag == "--bind" {
                 shortcuts.push(
                     args.next()
@@ -155,10 +177,11 @@ impl Options {
             match flag.as_str() {
                 "--item" | "--layout" | "--runbook" => {
                     options.recursive = value == "recursive_accordion";
+                    options.fields = flag == "--item" && value == "editor";
                     options.live = match (flag.as_str(), value.as_str()) {
                         ("--layout", path) => Some(Definition::read(path)?),
                         ("--runbook", path) => Some(Definition::read_runbook(path)?),
-                        (_, "live_session") => Some(Definition::session()),
+                        (_, "live_session" | "editor") => Some(Definition::session()),
                         (_, "deployment") => Some(Definition::deployment()),
                         _ => None,
                     };

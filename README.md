@@ -42,6 +42,11 @@ Use `just catalog-capture` to reproduce the screenshots and recordings.
 ## Use the core
 
 [Assemble an interface in Rust](docs/interface.md) using typed controls and named host data.
+Run **`just editor`** for a live session beside three editable fields.
+Click to place the caret or use Tab to switch fields. F12 hides and restores
+the form. [Watch the demo](demos/editor.gif) or
+[embed Emacs, Nano or Vi](docs/interface.md#embed-one-editor-per-field) in
+your own prompt, filter or form with the optional `editor` feature.
 
 ```sh
 cargo add newtui --git https://github.com/Gilamonster-Foundation/newtui

@@ -7,7 +7,7 @@ struct Host(Scene);
 impl Component for Host {
     fn handle(&mut self, key: Key) -> Flow {
         let s = &mut self.0;
-        let before = s.editor.clone();
+        let before = snapshot(&s.editor);
         let was_child = s.history().focused_child().is_some();
         let prior = s.history().reading("ams").unwrap();
         let visible = s.history().window("ams").unwrap();
@@ -17,9 +17,9 @@ impl Component for Host {
         if key != Key::Char('i') || s.focus() == Focus::History {
             s.key(key);
         }
-        assert_eq!(s.editor.text, "ams");
+        assert_eq!(s.editor.text(), "ams");
         if was_child {
-            assert_eq!(before, s.editor);
+            assert_eq!(before, snapshot(&s.editor));
             assert_eq!(s.history().focused_child().is_none(), key == Key::Esc);
             assert_eq!(s.focus(), Focus::History);
             let after = s.history().reading("ams").unwrap();
@@ -67,7 +67,7 @@ impl Component for Host {
         let s = &self.0;
         s.ui.fingerprint()
             .and(s.focus() as u8)
-            .and(s.editor.cursor)
+            .and(s.editor.cursor_byte())
             .and(s.result())
             .and(s.show_top)
     }
@@ -112,13 +112,13 @@ struct Launch(Scene);
 impl Component for Launch {
     fn handle(&mut self, key: Key) -> Flow {
         let s = &mut self.0;
-        let draft = s.editor.clone();
+        let draft = snapshot(&s.editor);
         s.key(key);
         let manual = s.history().reading("startup").unwrap().manual;
         s.refresh();
         assert_eq!(s.history().selected_id(), Some("startup"));
         assert_eq!(s.history().reading("startup").unwrap().manual, manual);
-        assert_eq!(draft, s.editor);
+        assert_eq!(draft, snapshot(&s.editor));
         assert!(!s.ui.region("prompt").unwrap().enabled);
         let frame = s.frame();
         assert_eq!(

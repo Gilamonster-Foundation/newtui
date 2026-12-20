@@ -7,9 +7,10 @@ fn help_and_registry_are_available_without_a_terminal() {
         .output()
         .unwrap();
     assert!(help.status.success());
-    assert!(String::from_utf8(help.stdout)
-        .unwrap()
-        .contains("F1 returns to catalog"));
+    let help = String::from_utf8(help.stdout).unwrap();
+    assert!(help.contains("F1 returns to catalog"));
+    assert!(help.contains("--item editor"));
+    assert!(help.lines().all(|line| !line.ends_with('\\')));
     let list = Command::new(env!("CARGO_BIN_EXE_newtui-catalog"))
         .arg("--list")
         .output()
@@ -41,14 +42,15 @@ fn help_and_registry_are_available_without_a_terminal() {
             "doc_tabs",
             "accordion",
             "live_session",
-            "deployment"
+            "deployment",
+            "editor"
         ]
     );
 }
 
 #[test]
 fn live_layouts_are_validated_before_opening_a_terminal() {
-    for name in ["live_session", "deployment"] {
+    for name in ["live_session", "deployment", "editor"] {
         let output = Command::new(env!("CARGO_BIN_EXE_newtui-catalog"))
             .args(["--item", name, "--help"])
             .output()

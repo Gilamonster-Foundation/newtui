@@ -1,14 +1,16 @@
 //! Fixture data and host shortcuts. The shared runtime owns focus,
 //! assignments, expansion, live following and each list's reading window.
+mod editing;
 mod measure;
+mod pointer;
 
 use super::{
     definition::Definition,
     story::{self, Entry, Kind, RESULTS, STEPS},
-    text::Editor,
 };
 use newtui::{
     components::accordion::{Accordion, Action},
+    editor::{Edit, Editor},
     interface::{
         runtime::{Effect, Intent, Runtime},
         Address, Slot,
@@ -30,6 +32,7 @@ pub struct Scene {
     pub def: Definition,
     pub tick: usize,
     pub editor: Editor,
+    pub notice: Option<String>,
     pub ui: Runtime,
     pub entries: Vec<Entry>,
     pub dismissed: bool,
@@ -45,10 +48,16 @@ pub struct Scene {
 impl Scene {
     pub fn new(def: Definition) -> Self {
         let ui = Runtime::new(def.bound().clone(), def.id(Slot::Footer));
+        let editor = if def.hosts() {
+            Editor::single_line(Edit::Emacs)
+        } else {
+            Editor::new(Edit::Emacs)
+        };
         let mut scene = Self {
             def,
             tick: 0,
-            editor: Editor::default(),
+            editor,
+            notice: None,
             ui,
             entries: vec![],
             dismissed: false,
@@ -121,7 +130,7 @@ impl Scene {
 
     pub fn refresh(&mut self) {
         self.entries = if self.def.hosts() {
-            story::hosts(self.tick, &self.editor.text)
+            story::hosts(self.tick, &self.editor.text())
         } else {
             story::events(
                 self.tick,
@@ -133,14 +142,15 @@ impl Scene {
     }
 
     fn submit(&mut self) {
-        if !self.ready() || self.editor.text.trim().is_empty() {
+        if !self.ready() || self.editor.text().trim().is_empty() {
             return;
         }
         self.show_top = false;
         if self.def.hosts() {
             self.first();
         } else {
-            self.prompts.push(std::mem::take(&mut self.editor).text);
+            self.prompts.push(self.editor.text());
+            self.editor.set_text("");
             self.started.get_or_insert(self.tick);
             self.refresh();
             if self.ui.enter(self.def.id(Slot::Body)) {
@@ -169,6 +179,14 @@ impl Scene {
     /// a table even Tab and End belong to the table until the first Escape.
     pub fn key(&mut self, key: Key) {
         let focus = self.focus();
+        if focus == Focus::Input
+            && self.accepts_input()
+            && (key == Key::Esc
+                || (key == Key::Enter && (self.editor.ex().is_some() || self.editor.confirming())))
+        {
+            self.edit_key(key);
+            return;
+        }
         let entering_plan = self.has_plan()
             && matches!(
                 (focus, key),
@@ -217,14 +235,15 @@ impl Scene {
             }
         }
         let intent = self.route(key);
+        self.apply(focus, intent);
+    }
+
+    fn apply(&mut self, focus: Focus, intent: Intent) {
         let occurrence = intent.target.as_ref().and_then(|a| a.occurrence.as_deref());
         match (intent.effect, occurrence) {
             (Effect::Edit(k), _) if self.ready() => {
-                self.editor.edit(k);
-                if self.def.hosts() {
-                    self.refresh();
-                    return;
-                }
+                self.edit_key(k);
+                return;
             }
             (Effect::Submit, _) => self.submit(),
             (Effect::List(Action::Entered(_)), Some(id)) => {

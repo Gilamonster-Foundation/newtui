@@ -119,6 +119,56 @@ Editing or navigating takes over from the tour. Work keeps running unless
 paused. A completed plan folds above the editor. Select it with Shift+Tab
 and press `d` to dismiss it. F4 resets the demonstration.
 
+In the live scenes, click an entry or plan header to fold it. Use the
+wheel over a list, click a deployment check to inspect it, or click in the
+prompt to place the cursor. The commands across the top and the form's
+buttons also respond to clicks. Returning to the catalog releases the mouse.
+
+### Try the embedded editors
+
+Run **`just editor`** from the repository root. With Cargo alone, use
+`cargo run --locked -p newtui-catalog -- --item editor --editor vi --bind fields=F12`.
+
+[![Editing an environment, rollout label and operator note while builds run](editor.gif)](editor.png)
+
+To replay the [recording](editor.tape), run `just demo editor` on Linux
+with VHS, FFmpeg and the util-linux `script` command. The recording feeds
+SGR mouse reports and keystrokes into a real 134 × 30 terminal.
+The interactive demo needs none of those recording tools.
+
+1. Replace `eu-west` with `eu-east` in the Emacs field. Ctrl+U clears it.
+2. Click after `canary` and type `-blue` in the Nano field.
+3. Tab to the Vi note. Press Esc, type `gg0vlllll` to select “Verify”,
+   then type `cRun`. Click **check**. The draft stays local.
+4. Click **Session ready** to inspect startup, then click in a field
+   to resume editing. Ctrl+C quits.
+
+Try another preset or change a shortcut with the catalog launcher.
+
+```sh
+just catalog --item editor --editor vi --bind fields=F12
+just catalog --item live_session --editor nano
+just catalog --item deployment --editor emacs
+```
+
+The first command opens a local deployment draft beside the live session.
+Below 96 columns it uses the full viewport. Tab and Shift+Tab visit fields.
+Each editor retains its own text and cursor. Alt+M cycles the selected
+preset. F12 returns to the running scene and restores the form on the next
+press. The default form key is Alt+E. Enter checks the draft locally.
+
+Try the Vi note. Press Esc, type `gg0dw`, then `u` to undo. Use `v` with
+a motion and `y` to copy. `:w` requests acceptance and `:wq` asks before
+leaving. Both modeless editors accept Ctrl+O for a new line in the note.
+The one-line fields flatten multiline pastes. The host reserves Ctrl+U to
+clear a field and Ctrl+C to quit. Use `--bind` to change the host controls.
+
+The same `--editor` choice applies to the session prompt and deployment
+filter. The three example fields start with distinct presets to show that
+an enclosing application can choose per instance.
+See [Embed one editor per field](../docs/interface.md#embed-one-editor-per-field)
+for the Rust API.
+
 ### Change the keys
 
 ```sh
@@ -139,9 +189,9 @@ A terminal may send the same code for two shortcuts, such as Tab and Ctrl+I.
 
 | Scope | Actions |
 |---|---|
-| Both scenes | `catalog`, `quit`, `switch`, `theme`, `replay`, `pause`, `banner`, `spill`, `preview`, `ascii`, `help`, `width` |
+| Both scenes | `catalog`, `quit`, `switch`, `fields`, `mode`, `theme`, `replay`, `pause`, `banner`, `spill`, `preview`, `ascii`, `help`, `width` |
 | History and plan | `next`, `previous`, `up`, `down`, `page-up`, `page-down`, `first`, `follow`, `toggle`, `open`, `close`, `inspect`, `dismiss`, `back` |
-| Prompt and filter | `history`, `plan`, `submit`, `newline`, `clear`, `left`, `right`, `start`, `end`, `backspace`, `delete` |
+| Prompt and filter | `history`, `plan`, `submit`, `escape`, `newline`, `clear`, `left`, `right`, `start`, `end`, `backspace`, `delete` |
 
 See [Choose the controls](../docs/interface.md#choose-the-controls) to
 bind actions in a Rust application.

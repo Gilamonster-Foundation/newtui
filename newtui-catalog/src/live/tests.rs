@@ -1,3 +1,4 @@
+mod pointer;
 use super::*;
 use content_addressable::ContentAddressable;
 use ratatui::crossterm::event::KeyModifiers;
@@ -93,7 +94,7 @@ fn launch_overflows_then_folds_once() {
     let ready = screen(&mut d, 80, 24);
     assert_eq!(ready.matches("Session ready").count(), 1);
     assert!(!ready.contains("Opening session"));
-    assert!(d.current.editor.text.is_empty());
+    assert!(d.current.editor.text().is_empty());
 }
 
 #[test]
@@ -103,8 +104,8 @@ fn actions_finish_in_reverse_and_keep_the_sixth_line_and_cursor() {
     d.advance(TOUR_SUBMIT + 25);
     let first = screen(&mut d, 102, 57);
     assert!(first.contains(story::STARTUP[5]), "{first}");
-    let draft = d.current.editor.clone();
-    assert!(draft.cursor > 0 && draft.cursor < draft.text.len());
+    let draft = snapshot(&d.current.editor);
+    assert!(draft.1 > 0 && draft.1 < draft.0.len());
     d.advance(12);
     let narrow = screen(&mut d, 44, 16);
     let large = screen(&mut d, 102, 57);
@@ -113,7 +114,7 @@ fn actions_finish_in_reverse_and_keep_the_sixth_line_and_cursor() {
         large.contains(story::STARTUP[5]) && large.contains("1 of 3"),
         "{large}"
     );
-    assert_eq!(draft, d.current.editor);
+    assert_eq!(draft, snapshot(&d.current.editor));
     assert_eq!(d.current.history().selected_id(), Some("startup"));
     assert!(!d.current.history().reading("config").unwrap().expanded);
     assert!(d.current.history().reading("tests").unwrap().expanded);
@@ -121,7 +122,7 @@ fn actions_finish_in_reverse_and_keep_the_sixth_line_and_cursor() {
     press(&mut d, KeyCode::Esc);
     assert!(d.current.history().following());
     assert_eq!(d.current.focus(), Focus::Input);
-    assert_eq!(draft, d.current.editor);
+    assert_eq!(draft, snapshot(&d.current.editor));
 }
 
 /// The 44-column inspector used to paint the latency over "503 timeout".
@@ -151,7 +152,7 @@ fn replay_reflows_beside_its_definition_and_restores_without_rewriting_input() {
     let mut d = Demo::new(Definition::session(), Theme::Dark);
     screen(&mut d, 100, 57);
     d.advance(67);
-    let draft = d.current.editor.clone();
+    let draft = snapshot(&d.current.editor);
     d.advance(6);
     let inspector = screen(&mut d, 100, 57);
     assert!(inspector.contains("window_percent: 40"), "{inspector}");
@@ -161,7 +162,7 @@ fn replay_reflows_beside_its_definition_and_restores_without_rewriting_input() {
     d.advance(12);
     screen(&mut d, 100, 57);
     assert_eq!(d.current.size.0, 100);
-    assert_eq!(d.current.editor, draft);
+    assert_eq!(snapshot(&d.current.editor), draft);
 }
 
 #[test]
@@ -266,11 +267,11 @@ fn manual_changes_survive_the_other_scene_table_and_a_full_cycle() {
     for k in [Esc, Esc] {
         press(&mut d, k);
     }
-    assert_eq!(d.current.editor.text, "ams");
+    assert_eq!(d.current.editor.text(), "ams");
     press(&mut d, F(2));
     d.advance(200);
-    assert_eq!(d.current.editor.text, "Also check the xrelease build");
-    assert_eq!(d.current.editor.cursor, 16);
+    assert_eq!(d.current.editor.text(), "Also check the xrelease build");
+    assert_eq!(d.current.editor.cursor_byte(), 16);
     assert!(!d.current.plan_open());
     for k in [BackTab, Enter] {
         press(&mut d, k);
@@ -418,7 +419,7 @@ fn the_live_host_uses_only_the_configured_actions_and_shows_their_keys() {
     ] {
         press(d, key);
     }
-    assert_eq!(d.current.editor.text, "jkqo");
+    assert_eq!(d.current.editor.text(), "jkqo");
     assert!(!d.guide && !d.paused && d.theme == Theme::Dark);
     assert!(screen(d, 112, 48).contains("Ctrl+s send"));
     d.handle(KeyEvent::new(Char('p'), KeyModifiers::CONTROL));
@@ -527,3 +528,5 @@ fn terminal_spellings_and_aliases_keep_modifier_and_focus_boundaries() {
     assert!(Shortcuts::parse(&["pause=Enter"]).is_err());
     assert!(Shortcuts::parse(&["toggle=Space", "open=Enter"]).is_ok());
 }
+
+mod editor;

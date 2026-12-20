@@ -9,6 +9,20 @@ included sources, and planned work. This catalogue goes deeper: the acceptance
 properties and runnable examples for each shipped piece. How the families
 are tested is the [testing model](testing-model.md).
 
+## Embedded editors
+
+With the optional `editor` feature, mount `newtui::editor::Editor` inside
+a Ratatui child rectangle. An `Edit` preset selects Emacs, Nano or Vi.
+A host can replace or disable shortcuts, handle submission and choose
+which instance receives a key, paste or click. A hidden field retains
+its contents. A click outside the granted cells has no effect.
+
+`just editor` exercises a live prompt and three independent fields.
+Below 96 columns, the form uses the full width. F12 toggles it.
+See the [embedding guide](interface.md#embed-one-editor-per-field),
+[form renderer](../newtui-catalog/src/live/render/fields.rs) and
+[editor contracts](../tests/editor.rs).
+
 ## Diff data and text
 
 `newtui::diff` is a data model and interchange surface, available without

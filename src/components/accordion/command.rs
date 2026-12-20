@@ -13,6 +13,8 @@ pub enum Command {
     Collapse,
     /// Give the interactive detail focus.
     EnterChild,
+    /// Focus a host item by the zero-based index returned by the layout.
+    Select(usize),
     /// Select the next header.
     Next,
     /// Select the previous header.

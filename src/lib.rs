@@ -40,6 +40,8 @@
 mod component;
 pub mod components;
 pub mod diff;
+#[cfg(feature = "editor")]
+pub mod editor;
 mod explore;
 pub mod interface;
 mod key;
