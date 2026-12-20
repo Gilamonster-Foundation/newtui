@@ -93,6 +93,10 @@ corpus-consumers:
 catalog *args:
     cargo run -p newtui-catalog -- {{args}}
 
+# Three independent editors beside a live session. F12 toggles the form.
+editor:
+    cargo run --locked -p newtui-catalog -- --item editor --editor vi --bind fields=F12
+
 # Record reproducible screenshots and behavior from the real terminal host.
 catalog-capture:
     scripts/capture-catalog.sh
