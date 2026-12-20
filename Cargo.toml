@@ -43,7 +43,9 @@ default = []
 # (wyvern, an eval harness, a test runner) drives components and inspects
 # views without ever drawing one, and should not compile a terminal backend to
 # do it.
-ratatui = ["dep:ratatui"]
+ratatui = ["dep:ratatui", "ratatui-textarea?/crossterm"]
+# The editor can paint a child rectangle without owning a terminal backend.
+editor = ["dep:ratatui-core", "dep:ratatui-textarea", "dep:unicode-segmentation"]
 # Decode host-supplied layout text and identify the normalized definition.
 # Neither the renderer nor the headless runtime enables this adapter.
 layout-documents = ["dep:content-addressable", "dep:serde", "dep:serde_json", "dep:serde_path_to_error", "dep:yaml_serde"]
@@ -53,6 +55,9 @@ layout-documents = ["dep:content-addressable", "dep:serde", "dep:serde_json", "d
 # non-optional entry would ship to every consumer including the
 # `--no-default-features` one, and would end the empty-closure claim.
 ratatui = { version = "0.30.2", optional = true }
+ratatui-core = { version = "0.1.2", default-features = false, optional = true }
+ratatui-textarea = { version = "0.9.5", default-features = false, optional = true }
+unicode-segmentation = { version = "1.12", optional = true }
 content-addressable = { version = "0.1.2", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
