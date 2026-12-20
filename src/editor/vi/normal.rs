@@ -1,6 +1,6 @@
 //! Vi normal mode. Keep pending prefixes here so a motion consumes them once.
 use super::{
-    motion::{apply_motion, char_search, is_motion, reverse_find},
+    motion::{apply_motion, char_search, is_motion, operator_motion, reverse_find},
     step, Mode, Pending, Vi,
 };
 use crate::editor::{
@@ -45,8 +45,12 @@ impl Vi {
                 }
                 Step::Continue
             }
-            Pending::Op(op) => {
-                self.apply_operator(op, c, ta);
+            Pending::Op(op, repeat) => {
+                if self.count_digit(c) {
+                    return Step::Continue;
+                }
+                let count = repeat.saturating_mul(self.take_count());
+                self.apply_operator(op, c, count, ta);
                 self.pending = Pending::None;
                 Step::Continue
             }
@@ -60,12 +64,20 @@ impl Vi {
         }
     }
 
+    // Both `2cw` and `c2w` supply a count. A leading zero is a motion.
+    fn count_digit(&mut self, c: char) -> bool {
+        if !c.is_ascii_digit() || (c == '0' && self.count == 0) {
+            return false;
+        }
+        self.count = self
+            .count
+            .saturating_mul(10)
+            .saturating_add(c as usize - '0' as usize);
+        true
+    }
+
     fn command(&mut self, ta: &mut TextArea, c: char, multiline: bool) -> Step {
-        if c.is_ascii_digit() && !(c == '0' && self.count == 0) {
-            self.count = self
-                .count
-                .saturating_mul(10)
-                .saturating_add(c as usize - '0' as usize);
+        if self.count_digit(c) {
             return Step::Continue;
         }
         if is_motion(c) {
@@ -81,7 +93,7 @@ impl Vi {
             return Step::Continue;
         }
         if matches!(c, 'd' | 'c' | 'y') {
-            self.pending = Pending::Op(c);
+            self.pending = Pending::Op(c, self.take_count());
             return Step::Continue;
         }
         let n = self.take_count();
@@ -209,8 +221,7 @@ impl Vi {
         Step::Continue
     }
 
-    fn apply_operator(&mut self, op: char, target: char, ta: &mut TextArea) {
-        let n = self.take_count();
+    fn apply_operator(&mut self, op: char, target: char, n: usize, ta: &mut TextArea) {
         if target == op {
             match op {
                 'c' => {
@@ -241,7 +252,7 @@ impl Vi {
         }
         let start = ta.cursor();
         ta.start_selection();
-        apply_motion(ta, target, n);
+        operator_motion(ta, op, target, n);
         match op {
             'd' => {
                 ta.cut();
@@ -257,5 +268,40 @@ impl Vi {
             }
             _ => ta.cancel_selection(),
         }
+    }
+}
+
+/// Regression for #63. Treating a change like a delete joined adjacent
+/// words and could even join two lines in a multiline prompt.
+#[cfg(test)]
+#[test]
+fn vi_word_operators_keep_the_expected_separator() {
+    use crate::editor::{press, Edit, Editor};
+    for (before, keys, after) in [
+        ("alpha beta", "cwtest", "test beta"),
+        ("alpha beta", "ecwtest", "alphtest beta"),
+        ("one   two", "cwtest", "test   two"),
+        ("a b c", "2cwtest", "test c"),
+        ("a b c", "c2wtest", "test c"),
+        ("a b c d e", "2c2wtest", "test e"),
+        ("a b c", "d2w", "c"),
+        ("a b c", "wd0", "b c"),
+        ("東京  now", "cwtest", "test  now"),
+        ("#️⃣ soon", "cwtest", "test soon"),
+        ("alpha\nbeta", "cwtest", "test\nbeta"),
+        ("one,two three", "cwtest", "test,two three"),
+        ("one,two three", "cWtest", "test three"),
+        ("  beta", "cwtest", "testbeta"),
+        ("alpha beta", "cetest", "test beta"),
+        ("alpha beta", "de", " beta"),
+        ("one   two", "dw", "two"),
+    ] {
+        let mut e = Editor::new(Edit::Vi);
+        e.insert(before);
+        e.handle(press(Key::Esc));
+        for c in "gg0".chars().chain(keys.chars()) {
+            e.handle(press(Key::Char(c)));
+        }
+        assert_eq!(e.text(), after, "{keys} in {before:?}");
     }
 }
