@@ -29,7 +29,7 @@ pub enum Mode {
 #[derive(Clone, Copy, PartialEq)]
 enum Pending {
     None,
-    Op(char),
+    Op(char, usize),
     Replace,
     G,
     /// Awaiting the target char of an `f`/`F`/`t`/`T` char-search (the stored
