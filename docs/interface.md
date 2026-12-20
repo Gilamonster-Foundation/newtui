@@ -124,6 +124,40 @@ IDs retain their choices even when reordered or hidden. Changed sources
 and replaced children lose their old reading state. An invalid update
 leaves the previous layout usable.
 
+## Choose the controls
+
+Use the default list keys, replace a few, or start with `Keymap::new()`.
+Keep one map per focus target. A host can use its own event type in
+`Keymap<K, A>` and call `Runtime::list_command` or `Accordion::command`
+directly. This also works for mouse menus, function keys and key chords.
+
+```rust
+use newtui::{Key, components::accordion::{Accordion, AccordionSpec, Command, Item}};
+
+let mut keys = Command::bindings();
+keys.replace(Command::Next, [Key::Char('j'), Key::Tab]);
+keys.replace(Command::Previous, [Key::Char('k')]);
+keys.replace(Command::Toggle, [Key::Char('o')]); // retires Enter and Space
+keys.replace(Command::Back, [Key::Char('q')]);
+keys.replace(Command::Follow, []); // no shortcut
+
+let mut list = Accordion::new(AccordionSpec::new(8, 4), [
+    Item::new("task", "Check rollout", "").detail("log", 12),
+]).unwrap();
+list.dispatch_with(Key::Char('o'), &keys);
+assert!(list.reading("task").unwrap().expanded);
+let view = list.view_with(&keys);
+assert_eq!(view.footer, "Reading");
+```
+
+Use `bind` to add an alias or reassign a key, `unbind` to remove one and
+`keys_for` to build help in binding order. `Runtime::dispatch_with(key, &keys)`
+uses this map only in lists. The input still receives `j` and `k` as text.
+An entered child receives the original key except for the list's Back
+binding. For a child with its own modal editor, handle the mode's Escape
+first and pass a Back request to the parent when the child is ready to leave.
+The map belongs to the host and survives changing a layout.
+
 ## Optional JSON and YAML layouts
 
 Typed Rust hosts need no features. For documents enable `layout-documents`
