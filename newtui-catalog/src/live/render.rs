@@ -1,7 +1,10 @@
 //! Terminal face for the same measured rows used for keyboard navigation.
+mod fields;
+
 use super::{
     definition::Pin,
     keys::{Shortcut as S, Shortcuts},
+    pointer::{Target, Targets},
     scene::{Focus, FrameSize, Part, Scene},
     story::{Entry, Kind, RESULTS, STEPS},
     text::{clip, locate, wrap},
@@ -83,6 +86,8 @@ impl Paint {
 struct Canvas<'a, 'b> {
     f: &'a mut Frame<'b>,
     keys: &'a Shortcuts,
+    inactive: bool,
+    targets: &'a mut Targets,
     area: Rect,
     p: Paint,
 }
@@ -123,8 +128,36 @@ impl Demo {
     pub(crate) fn draw(&mut self, f: &mut Frame<'_>) {
         let p = Paint::new(self.theme, self.ascii);
         let mut area = f.area();
+        let mut targets = Targets::default();
         f.render_widget(Block::default().bg(p.base).fg(p.body), area);
-        let inspect = self.tour
+        if self.fields.open && !self.guide {
+            let wide = area.width >= 96;
+            let width = if wide {
+                (area.width / 2).min(64)
+            } else {
+                area.width
+            };
+            if !wide {
+                self.fields.blurred = false;
+            }
+            let form_area = Rect::new(area.right() - width, area.y, width, area.height);
+            f.render_widget(
+                fields::Form {
+                    fields: &mut self.fields,
+                    targets: &mut targets,
+                    keys: &self.keys,
+                    paint: p,
+                },
+                form_area,
+            );
+            if !wide {
+                self.targets = targets;
+                return;
+            }
+            area.width -= width + 1;
+        }
+        let inspect = !self.fields.open
+            && self.tour
             && area.width >= 90
             && area.height >= 26
             && if self.current.def.hosts() {
@@ -133,7 +166,7 @@ impl Demo {
                 (69..83).contains(&self.current.tick)
             };
         let mut panel = None;
-        if !self.guide && (self.narrow || inspect) && area.width > 44 {
+        if !self.guide && !self.fields.open && (self.narrow || inspect) && area.width > 44 {
             if area.width >= 88 {
                 panel = Some(Rect::new(area.x + 46, area.y, area.width - 46, area.height));
             } else {
@@ -141,11 +174,14 @@ impl Demo {
             }
             area.width = 44;
         }
+        targets.scene = area;
         let mut c = Canvas {
             f,
             area,
             p,
             keys: &self.keys,
+            inactive: self.fields.active(),
+            targets: &mut targets,
         };
         self.current.size = (c.width(), usize::from(area.height));
         self.current.measure();
@@ -153,6 +189,11 @@ impl Demo {
         self.transport(&mut c, size);
         if self.guide {
             self.guide_view(&mut c, size.help);
+            targets.add(
+                Rect::new(area.x, area.y + size.help as u16, area.width, 1),
+                Target::Action(S::Help),
+            );
+            self.targets = targets;
             return;
         }
         let s = &self.current;
@@ -168,6 +209,7 @@ impl Demo {
             c.area = rect;
             self.inspect_view(&mut c, size);
         }
+        self.targets = targets;
     }
 
     fn inspect_view(&self, c: &mut Canvas<'_, '_>, size: FrameSize) {
@@ -216,13 +258,14 @@ impl Demo {
             String::from("Empty")
         };
         c.plain(14, p.base, vec!["  Reading position".fg(p.hot).bold()]);
-        let cursor = s.editor.text[..s.editor.cursor].chars().count();
+        let text = s.editor.text();
+        let cursor = text[..s.editor.cursor_byte()].chars().count();
         for (i, (label, value)) in [
             ("Entry", target.to_owned()),
             ("Anchor", position),
             (
                 "Editor",
-                format!("{cursor} / {} characters", s.editor.text.chars().count()),
+                format!("{cursor} / {} characters", text.chars().count()),
             ),
             ("History", format!("{} rows", size.body)),
             ("Spill", format!("{} rows + handle", size.cap)),
@@ -274,12 +317,14 @@ impl Demo {
         let help = self.keys.label(S::Help);
         let quit = self.keys.label(S::Quit);
         let quit = if quit == "Ctrl+c" { "^C" } else { &quit };
+        let fields = self.keys.label(S::Fields);
         let mut keys = format!(" {help} keys ");
         for candidate in [
             format!(" {switch} swap  {help} keys "),
-            format!(" {switch} swap  {play} {action}  {help} keys "),
+            format!(" {fields} fields  {help} keys "),
+            format!(" {switch} swap  {play} {action}  {fields} fields  {help} keys "),
             format!(
-                " {switch} switch   {} replay   {play} {action}   {help} keys   {quit} quit ",
+                " {switch} switch   {} replay   {play} {action}   {fields} fields   {help} keys   {quit} quit ",
                 self.keys.label(S::Replay)
             ),
         ] {
@@ -287,6 +332,27 @@ impl Demo {
             if candidate.width() + reserve <= c.width() {
                 keys = candidate;
             }
+        }
+        if keys.width() + 12 <= c.width() {
+            let bar = Rect::new(
+                c.area.right() - keys.width() as u16,
+                c.area.y,
+                keys.width() as u16,
+                1,
+            );
+            c.targets.shortcuts(
+                bar,
+                &keys,
+                &[
+                    ("switch", S::Switch),
+                    ("swap", S::Switch),
+                    ("replay", S::Replay),
+                    (action, S::Pause),
+                    ("fields", S::Fields),
+                    ("keys", S::Help),
+                    ("quit", S::Quit),
+                ],
+            );
         }
         let title = if c.width() >= 89 {
             format!("  NewtUI   /   {label}   ")
@@ -342,6 +408,8 @@ impl Demo {
         let pair = |a, b| format!("{}/{}", browse(a), browse(b));
         let bindings = [
             (label(S::Switch), "Switch session / deployment"),
+            (label(S::Fields), "Open or close the editor form"),
+            (label(S::Mode), "Cycle the focused editor preset"),
             (label(S::Theme), "Light / dark colors"),
             (label(S::Replay), "Restart the tour"),
             (label(S::Pause), "Pause / resume the clock"),
@@ -734,11 +802,13 @@ impl Scene {
             return;
         }
         let p = c.p;
-        let editor = &self.editor;
+        let text = self.editor.text();
+        let cursor = self.editor.cursor_byte();
+        let selection = self.editor.selection_bytes();
         let enabled = self.ready();
-        let focused = self.focus() == Focus::Input && enabled;
-        let rows = wrap(&editor.text, c.width().saturating_sub(6));
-        let caret = locate(&rows, editor.cursor);
+        let focused = self.focus() == Focus::Input && enabled && !c.inactive;
+        let rows = wrap(&text, c.width().saturating_sub(6));
+        let caret = locate(&rows, cursor);
         let hint = if !enabled {
             "Starting...    input disabled"
         } else if self.def.hosts() {
@@ -757,11 +827,19 @@ impl Scene {
             let mut spans = vec![format!("  {marker} ")
                 .fg(if enabled { p.accent } else { p.muted })
                 .bold()];
-            if editor.text.is_empty() {
+            if text.is_empty() {
                 spans.push(hint.fg(p.muted));
             } else if i == caret && !focused {
-                let (a, b) = row.text.split_at(editor.cursor - row.start);
+                let (a, b) = row.text.split_at(cursor - row.start);
                 spans.extend([a.fg(p.body), p.symbol("▏", "|").fg(p.hot), b.fg(p.body)]);
+            } else if let Some(range) = &selection {
+                let start = range.start.saturating_sub(row.start).min(row.text.len());
+                let end = range.end.saturating_sub(row.start).min(row.text.len());
+                spans.extend([
+                    row.text[..start].fg(p.body),
+                    row.text[start..end].bg(p.accent).fg(p.base),
+                    row.text[end..].fg(p.body),
+                ]);
             } else {
                 spans.push(row.text.fg(p.body));
             }
@@ -771,7 +849,7 @@ impl Scene {
                 spans,
             );
             if focused && caret == i && c.width() > 4 {
-                let x = 4 + row.text[..editor.cursor - row.start].width();
+                let x = 4 + row.text[..cursor - row.start].width();
                 c.f.set_cursor_position((
                     c.area.x + x.min(c.width() - 1) as u16,
                     c.area.y + (y + i - first) as u16,
