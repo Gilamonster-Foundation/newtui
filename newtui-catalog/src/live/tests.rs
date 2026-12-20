@@ -20,23 +20,32 @@ fn press(d: &mut Demo, key: KeyCode) {
 }
 
 #[test]
-fn both_documents_replay_the_rust_definition() {
-    for (def, json, yaml) in [
+fn documents_and_runbooks_replay_the_rust_definition() {
+    for (def, json, yaml, block, sections, diagram) in [
         (
             Definition::session(),
             include_str!("../../../demos/layouts/session.json"),
             include_str!("../../../demos/layouts/session.yaml"),
+            include_str!("../../../demos/runbooks/session.md"),
+            include_str!("../../../demos/runbooks/session-sections.md"),
+            include_str!("../../../demos/runbooks/session-diagram.md"),
         ),
         (
             Definition::deployment(),
             include_str!("../../../demos/layouts/deployment.json"),
             include_str!("../../../demos/layouts/deployment.yaml"),
+            include_str!("../../../demos/runbooks/deployment.md"),
+            include_str!("../../../demos/runbooks/deployment-sections.md"),
+            include_str!("../../../demos/runbooks/deployment-diagram.md"),
         ),
     ] {
         let mut variants = [
             def.clone(),
             Definition::parse(json, false).unwrap(),
             Definition::parse(yaml, true).unwrap(),
+            Definition::runbook(block).unwrap(),
+            Definition::runbook(sections).unwrap(),
+            Definition::runbook(diagram).unwrap(),
         ]
         .map(|layout| {
             assert_eq!(layout, def);
@@ -64,8 +73,9 @@ fn both_documents_replay_the_rust_definition() {
                     std::mem::take(&mut d.current.trace),
                 )
             });
-            assert_eq!(frames[0], frames[1]);
-            assert_eq!(frames[1], frames[2]);
+            for frame in &frames[1..] {
+                assert_eq!(frames[0], *frame);
+            }
         }
     }
 }
@@ -352,6 +362,8 @@ fn invalid_docs_fail_closed() {
 }
 
 mod replay;
+
+mod runbook;
 
 #[test]
 fn the_live_host_uses_only_the_configured_actions_and_shows_their_keys() {

@@ -1354,6 +1354,7 @@ dependencies = [
  "content-addressable",
  "newtui",
  "newtui-markdown",
+ "pulldown-cmark",
  "ratatui",
  "unicode-segmentation",
  "unicode-width",
