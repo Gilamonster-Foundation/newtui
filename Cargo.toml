@@ -44,12 +44,20 @@ default = []
 # views without ever drawing one, and should not compile a terminal backend to
 # do it.
 ratatui = ["dep:ratatui"]
+# Decode host-supplied layout text and identify the normalized definition.
+# Neither the renderer nor the headless runtime enables this adapter.
+layout-documents = ["dep:content-addressable", "dep:serde", "dep:serde_json", "dep:serde_path_to_error", "dep:yaml_serde"]
 
 [dependencies]
 # EVERY runtime dependency is optional, and `tests/leaf.rs` asserts it. A
 # non-optional entry would ship to every consumer including the
 # `--no-default-features` one, and would end the empty-closure claim.
 ratatui = { version = "0.30.2", optional = true }
+content-addressable = { version = "0.1.2", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+serde_path_to_error = { version = "0.1", optional = true }
+yaml_serde = { version = "0.10.7", optional = true }
 
 # Dev-dependencies ship to NOBODY — absent from every consumer's resolved
 # closure. There is deliberately no property-testing crate here: the explorer
