@@ -41,6 +41,7 @@ mod component;
 pub mod components;
 pub mod diff;
 mod explore;
+pub mod interface;
 mod key;
 pub mod layout;
 mod property;
