@@ -1,6 +1,6 @@
 //! Terminal face for the same measured rows used for keyboard navigation.
 use super::{
-    definition::{Input, Pin},
+    definition::Pin,
     scene::{Focus, FrameSize, Part, Scene},
     story::{Entry, Kind, RESULTS, STEPS},
     text::{clip, locate, wrap},
@@ -175,8 +175,8 @@ impl Demo {
             p.panel,
             vec!["  F5 pause   F10 keys   F11 width".fg(p.body)],
         );
-        c.plain(3, p.base, vec!["  YAML".fg(p.hot).bold()]);
-        for (i, line) in yaml_serde::to_string(&s.def).unwrap().lines().enumerate() {
+        c.plain(3, p.base, vec!["  Bindings and policies".fg(p.hot).bold()]);
+        for (i, line) in s.def.outline().into_iter().enumerate() {
             c.plain(4 + i, p.base, vec![format!("  {line}").fg(p.body)]);
         }
         let target = s.history.selected_id().unwrap_or("none");
@@ -277,7 +277,7 @@ impl Demo {
             keys.fg(p.muted),
         );
         if size.help > 1 {
-            let policy = if self.current.def.banner == Pin::Scroll {
+            let policy = if self.current.def.pin() == Pin::Scroll {
                 "scroll"
             } else {
                 "sticky"
@@ -285,7 +285,7 @@ impl Demo {
             let details = if size.width >= 90 {
                 format!(
                     " {policy}   {}% spill ",
-                    self.current.def.history.window_percent
+                    self.current.def.policy().window_percent
                 )
             } else {
                 String::new()
@@ -344,16 +344,16 @@ impl Demo {
             p.focus,
             vec![
                 "  Active layout    ".fg(p.accent).bold(),
-                "YAML".fg(p.muted),
+                "Bindings and policies".fg(p.muted),
             ],
         );
-        for (i, line) in yaml_serde::to_string(def).unwrap().lines().enumerate() {
+        for (i, line) in def.outline().into_iter().enumerate() {
             c.plain(y + 1 + i, p.base, vec![format!("  {line}").fg(p.body)]);
         }
         c.plain(
             y + 10,
             p.base,
-            vec![format!("  {}", def.content_id().unwrap()).fg(p.muted)],
+            vec![format!("  {}", def.bound().definition().content_id().unwrap()).fg(p.muted)],
         );
     }
 }
@@ -689,7 +689,7 @@ impl Scene {
         let caret = locate(&rows, editor.cursor);
         let hint = if !enabled {
             "Starting...    input disabled"
-        } else if self.def.input == Input::Filter {
+        } else if self.def.hosts() {
             "Filter hosts"
         } else {
             "Write a prompt"
