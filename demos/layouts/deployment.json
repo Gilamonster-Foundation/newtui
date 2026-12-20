@@ -1,11 +1,32 @@
 {
   "version": 1,
-  "banner": "scroll",
-  "history": {
-    "source": "hosts",
-    "window_percent": 40,
-    "preview_rows": 3
-  },
-  "above_input": null,
-  "input": "filter"
+  "root": {
+    "id": "console",
+    "kind": "frame",
+    "children": [
+      {
+        "id": "banner",
+        "slot": "header",
+        "kind": "status",
+        "source": "status",
+        "pin": "scroll"
+      },
+      {
+        "id": "history",
+        "slot": "body",
+        "kind": "accordion",
+        "source": "hosts",
+        "window_percent": 40,
+        "preview_rows": 3
+      },
+      {
+        "id": "query",
+        "slot": "footer",
+        "kind": "input",
+        "source": "filter",
+        "max_rows": 1,
+        "role": "input"
+      }
+    ]
+  }
 }
