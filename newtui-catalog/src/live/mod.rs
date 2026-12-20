@@ -1,6 +1,7 @@
 //! Live-session catalog example. The timed tour and the keyboard both drive
 //! the same two scenes. User input stops scripted gestures, never the jobs.
 mod definition;
+mod keys;
 mod render;
 mod scene;
 mod story;
@@ -10,21 +11,32 @@ mod text;
 #[cfg(test)]
 mod walk;
 
-use super::{map_key, options::Theme};
+use super::options::Theme;
 pub use definition::Definition;
 use definition::Pin;
+use keys::Shortcut as S;
+pub use keys::Shortcuts;
 use newtui::{
     interface::{Control, Slot},
     Key,
 };
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+#[cfg(test)]
+use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::KeyEvent;
 use scene::{Focus, Scene};
 
 const TOUR_SUBMIT: usize = 44;
 const SESSION_END: usize = 124;
 const DEPLOY_END: usize = 64;
 
+pub(super) enum Response {
+    Stay,
+    Catalog,
+    Quit,
+}
+
 pub(super) struct Demo {
+    keys: Shortcuts,
     current: Scene,
     other: Scene,
     theme: Theme,
@@ -43,6 +55,7 @@ impl Demo {
             Definition::deployment()
         };
         Self {
+            keys: Shortcuts::default(),
             current: Scene::new(layout),
             other: Scene::new(alternate),
             theme,
@@ -56,6 +69,11 @@ impl Demo {
 
     pub(super) fn with_ascii(mut self, ascii: bool) -> Self {
         self.ascii = ascii;
+        self
+    }
+
+    pub(super) fn with_keys(mut self, keys: Shortcuts) -> Self {
+        self.keys = keys;
         self
     }
 
@@ -169,24 +187,31 @@ impl Demo {
         }
     }
 
-    pub(super) fn handle(&mut self, event: KeyEvent) {
-        use KeyCode::*;
-        if self.guide && matches!(event.code, Esc | F(10)) {
+    pub(super) fn handle(&mut self, event: KeyEvent) -> Response {
+        let Some(action) = self
+            .keys
+            .resolve(event, !self.guide && self.current.focus() == Focus::Input)
+        else {
+            return Response::Stay;
+        };
+        if self.guide && matches!(action, S::Browse(Key::Esc) | S::Help) {
             self.guide = false;
-            return;
+            return Response::Stay;
         }
-        match event.code {
-            F(2) => {
+        match action {
+            S::Quit => return Response::Quit,
+            S::Catalog => return Response::Catalog,
+            S::Switch => {
                 self.tour = false;
                 self.swap();
             }
-            F(3) => self.theme = self.theme.next(),
-            F(4) => {
+            S::Theme => self.theme = self.theme.next(),
+            S::Replay => {
                 self.guide = false;
                 self.restart();
             }
-            F(5) => self.paused = !self.paused,
-            F(6) => self.current.def.tune(Slot::Header, |control| {
+            S::Pause => self.paused = !self.paused,
+            S::Banner => self.current.def.tune(Slot::Header, |control| {
                 if let Control::Status { pin, .. } = control {
                     *pin = if *pin == Pin::Scroll {
                         Pin::OnReach
@@ -195,7 +220,7 @@ impl Demo {
                     };
                 }
             }),
-            F(7) => self.current.def.tune(Slot::Body, |control| {
+            S::Spill => self.current.def.tune(Slot::Body, |control| {
                 if let Control::Accordion { policy, .. } = control {
                     policy.window_percent = match policy.window_percent {
                         25 => 40,
@@ -204,49 +229,71 @@ impl Demo {
                     };
                 }
             }),
-            F(8) => self.current.def.tune(Slot::Body, |control| {
+            S::Preview => self.current.def.tune(Slot::Body, |control| {
                 if let Control::Accordion { policy, .. } = control {
                     policy.preview_rows = if policy.preview_rows == 0 { 3 } else { 0 };
                 }
             }),
-            F(9) => self.ascii = !self.ascii,
-            F(10) => self.guide = true,
-            F(11) => self.narrow = !self.narrow,
-            _ if self.guide => {}
-            _ => {
-                let key = if event.code == Delete {
-                    Key::Ctrl('d')
-                } else {
-                    map_key(event).unwrap_or(Key::Other)
-                };
-                if key == Key::Other {
-                    return;
-                }
-                if !self.current.ready()
-                    && self.current.focus() == Focus::Input
-                    && !matches!(key, Key::Tab | Key::BackTab | Key::Up | Key::PageUp)
+            S::Ascii => self.ascii = !self.ascii,
+            S::Help => self.guide = true,
+            S::Width => self.narrow = !self.narrow,
+            S::Browse(key) | S::Edit(key) => {
+                if self.guide
+                    || (!self.current.ready()
+                        && self.current.focus() == Focus::Input
+                        && !matches!(key, Key::Tab | Key::BackTab))
                 {
-                    return;
+                    return Response::Stay;
                 }
                 self.tour = false;
                 self.current.key(key);
-                return;
+                return Response::Stay;
             }
         }
         self.current.measure();
+        Response::Stay
     }
 
-    fn caption(&self) -> &'static str {
+    fn caption(&self) -> String {
         let s = &self.current;
-        if s.size.0 < 68 && self.tour {
+        let label = |a| self.keys.label(a);
+        let back = label(S::Browse(Key::Esc));
+        let latest = label(S::Browse(Key::End));
+        if !self.tour {
+            let up = label(S::Browse(Key::Up));
+            let down = label(S::Browse(Key::Down));
+            let toggle = label(S::Browse(Key::Enter));
+            let history = label(S::Edit(Key::Tab));
+            let clear = label(S::Edit(Key::Ctrl('u')));
+            return match s.focus() {
+                Focus::History if s.history().focused_child().is_some() =>
+                    format!("Results    {up}/{down} select a check    {back} return to host"),
+                Focus::History => format!("History    {up}/{down} scroll    {toggle} fold    {latest} latest    {back} editor"),
+                Focus::Plan if s.progress() == 3 =>
+                    format!("Plan    {toggle} fold    {} dismiss    {back} editor", label(S::Browse(Key::Char('d')))),
+                Focus::Plan => format!("Plan    {toggle} fold    {back} editor"),
+                Focus::Input if s.def.hosts() =>
+                    format!("Type to filter hosts    {clear} clear    {history} inspect    {} enter table", label(S::Browse(Key::Char('i')))),
+                Focus::Input =>
+                    format!("{} send locally    {history} history    {} plan    {clear} clear",
+                        label(S::Edit(Key::Enter)), label(S::Edit(Key::BackTab))),
+            };
+        }
+        self.tour_caption(&back, &latest)
+    }
+
+    fn tour_caption(&self, back: &str, latest: &str) -> String {
+        let s = &self.current;
+        if s.size.0 < 68 {
             if s.def.hosts() {
                 return match s.tick {
                     0..=9 => "A filter replaces the prompt.",
                     10..=15 => "Open the failed host.",
                     16..=38 => "Virginia streams during inspection.",
-                    39..=48 => "Esc returns. End follows the stream.",
+                    39..=48 => return format!("{back} returns. {latest} follows the stream."),
                     _ => "Filter the hosts by name.",
-                };
+                }
+                .to_owned();
             }
             return match s.tick {
                 0..=24 => "The editor stays at the bottom.",
@@ -257,36 +304,22 @@ impl Demo {
                 56..=62 => "Edit a draft while two jobs run.",
                 63..=75 => "Back on startup line 6. Draft intact.",
                 76..=90 => "Second job done. Still on line 6.",
-                91..=104 => "End follows. Esc returns to the draft.",
+                91..=104 => return format!("{latest} follows. {back} returns to the draft."),
                 _ => "Plan complete. The draft is intact.",
-            };
-        }
-        if !self.tour {
-            return match s.focus() {
-                Focus::History if s.history().focused_child().is_some() => {
-                    "Results    Up/Down select a check    Esc return to host"
-                }
-                Focus::History => {
-                    "History    Up/Down scroll    Enter fold    End latest    Esc editor"
-                }
-                Focus::Plan if s.progress() == 3 => "Plan    Enter fold    d dismiss    Esc editor",
-                Focus::Plan => "Plan    Enter fold    Esc editor",
-                Focus::Input if s.def.hosts() => {
-                    "Type to filter hosts    Ctrl+U clear    Tab inspect    i enter table"
-                }
-                Focus::Input => {
-                    "Enter send locally    Tab history    Shift+Tab plan    Ctrl+U clear"
-                }
-            };
+            }
+            .to_owned();
         }
         if s.def.hosts() {
             return match s.tick {
                 0..=9 => "Same layout engine, new data. A filter replaces the prompt.",
                 10..=15 => "Amsterdam failed. Open the host to see its checks.",
                 16..=38 => "Inside the results table, Virginia keeps streaming.",
-                39..=48 => "Esc returns to the host. End follows live output.",
+                39..=48 => {
+                    return format!("{back} returns to the host. {latest} follows live output.")
+                }
                 _ => "Filter by host name without stopping the rollout.",
-            };
+            }
+            .to_owned();
         }
         match s.tick {
             0..=11 => "Input stays at the bottom while the session starts.",
@@ -298,8 +331,11 @@ impl Demo {
             56..=62 => "Two jobs are running. Put the cursor in the middle of a draft.",
             63..=75 => "Back on startup line 6. The draft stays put.",
             76..=90 => "The second job finished first. The plan advances independently.",
-            91..=104 => "End follows the latest job. Esc returns to the draft.",
+            91..=104 => {
+                return format!("{latest} follows the latest job. {back} returns to the draft.")
+            }
             _ => "The completed plan folds above the draft. Next up, deployment.",
         }
+        .to_owned()
     }
 }
