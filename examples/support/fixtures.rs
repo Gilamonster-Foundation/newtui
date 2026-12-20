@@ -6,6 +6,8 @@ pub use accordion::AccordionPreview;
 #[path = "bsp.rs"]
 mod bsp;
 pub use bsp::BspPreview;
+#[path = "frame.rs"]
+pub mod frame;
 #[path = "modal.rs"]
 mod modal;
 pub use modal::ModalPreview;
@@ -65,6 +67,7 @@ pub enum Kind {
     Diff,
     Bsp,
     Modal,
+    Frame,
     LinkedPanes,
     FoldList,
     Picker,
@@ -160,6 +163,13 @@ pub const ENTRIES: &[Entry] = &[
         description: "Grow and shrink from what is on screen. Zoom, then return to it.",
         data: "The height the host granted. The library answers with the next request.",
         kind: Kind::Modal,
+    },
+    Entry {
+        id: "frame",
+        name: "Vertical frame",
+        description: "Keep a bottom editor visible across banner and history changes. Enter opens the live tour.",
+        data: "Measured banner, body, accessory and editor heights, cursor row and scroll anchor.",
+        kind: Kind::Frame,
     },
     Entry {
         id: "linked_panes",
@@ -276,6 +286,7 @@ impl Scenario {
             (Self::Long, Kind::Modal) => {
                 "A request taller than the screen; the host grants what fits."
             }
+            (_, Kind::Frame) => "Enter opens the tour. F6 changes banner behavior.",
             (_, Kind::Modal) => "Enter to explore. Shift-↑↓ or +/- height; z zoom/restore.",
             (Self::Empty, Kind::Bsp) => "Empty geometry retains every pane ID and split path.",
             (Self::Error, Kind::Bsp) => {
@@ -352,6 +363,7 @@ impl Kind {
             Self::Diff => "code changes",
             Self::Bsp => "panel layout",
             Self::Modal => "modal size",
+            Self::Frame => "vertical frame",
             Self::LinkedPanes => "linked panes",
             Self::FoldList => "tool output",
             Self::Picker => "picker",
@@ -429,6 +441,7 @@ impl Kind {
             Self::Diff => DiffPreview::default().output(scenario, width, 16),
             Self::Checklist => self.stream_output(scenario, &DemoStream::default(), width, 16),
             Self::Bsp => BspPreview::default().output(scenario, width, 16),
+            Self::Frame => frame::output(scenario, width, 16),
             Self::Modal => {
                 ModalPreview::new(scenario).output(width, usize::from(modal::SCREEN_ROWS))
             }
