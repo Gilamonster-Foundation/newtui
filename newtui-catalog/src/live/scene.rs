@@ -243,6 +243,7 @@ pub struct FrameSize {
     pub body: usize,
     pub plan: usize,
     pub editor: usize,
+    pub editor_top: usize,
     pub help: usize,
     pub width: usize,
     pub cap: usize,
@@ -270,15 +271,12 @@ impl Scene {
             _ => 2,
         };
         let available = height - help;
-        let editor = if available == 0 {
-            0
-        } else {
-            wrap(&self.editor.text, width.saturating_sub(6))
-                .len()
-                .clamp(1, 3)
-                .min(available.saturating_sub(3).max(1))
+        use newtui::layout::{
+            frame::{Anchor, Editor as MeasuredEditor, Frame},
+            Rect,
         };
-        let rest = available - editor;
+        let lines = wrap(&self.editor.text, width.saturating_sub(6));
+        let rest = available.saturating_sub(lines.len().clamp(1, 3));
         // Let a growing launch spill displace the masthead. The same feed
         // reaches that point earlier in a smaller pane. Home revisits it.
         let initial = self.started.is_none()
@@ -292,19 +290,43 @@ impl Scene {
             .map(|e| wrap(&e.body, width.saturating_sub(10)).len())
             .sum::<usize>();
         let at_start = self.show_top || (initial && launch_rows < launch_cap);
-        let full = rest >= 12 && width >= 45 && at_start;
-        let banner = if full {
-            5
-        } else {
-            usize::from(rest > 1 && (at_start || self.def.banner == Pin::OnReach))
+        let frame = Frame {
+            banner: if rest >= 12 && width >= 45 { 5 } else { 1 },
+            pin: match self.def.banner {
+                Pin::OnReach => newtui::interface::Pin::OnReach,
+                Pin::Scroll => newtui::interface::Pin::Scroll,
+            },
+            body: Some(launch_rows),
+            accessory: if !self.has_plan() {
+                0
+            } else if self.plan_open() {
+                1 + STEPS.len()
+            } else {
+                1
+            },
+            editor: Some(MeasuredEditor {
+                rows: lines.len(),
+                max_rows: 3,
+                cursor: locate(&lines, self.editor.cursor),
+            }),
         };
-        let plan = if self.has_plan() {
-            let wanted = if self.plan_open() { 1 + STEPS.len() } else { 1 };
-            wanted.min(rest.saturating_sub(banner + 1))
-        } else {
-            0
+        let area = Rect {
+            width: u16::try_from(width).unwrap_or(u16::MAX),
+            height: u16::try_from(available).unwrap_or(u16::MAX),
+            ..Rect::default()
         };
-        let body = rest - banner - plan;
+        let projection = frame.project(
+            area,
+            if at_start {
+                Anchor::Flow(0)
+            } else {
+                Anchor::Body(0)
+            },
+        );
+        let body = usize::from(projection.body.area.height);
+        let banner = usize::from(projection.banner.area.height);
+        let editor = usize::from(projection.editor.area.height);
+        let plan = usize::from(projection.accessory.area.height);
         let cap = (body * usize::from(self.def.history.window_percent) / 100)
             .max(2)
             .min(body)
@@ -314,6 +336,7 @@ impl Scene {
             body,
             plan,
             editor,
+            editor_top: projection.editor.rows.start,
             help,
             width,
             cap,
