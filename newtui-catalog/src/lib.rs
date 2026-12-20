@@ -510,6 +510,9 @@ impl Catalog {
             KeyCode::Down | KeyCode::Char('j') => self.move_selection(true),
             KeyCode::Left => self.resize(false),
             KeyCode::Right => self.resize(true),
+            KeyCode::Enter if self.selected_entry().is_some_and(|e| e.kind == Kind::Frame) => {
+                self.live = Some(live::Demo::new(live::Definition::session(), self.theme));
+            }
             KeyCode::Enter => self.focused = self.selected_entry().is_some(),
             KeyCode::Char('/') => self.searching = true,
             KeyCode::Char('f') => self.cycle_scenario(),
@@ -765,7 +768,7 @@ impl Catalog {
                             | Kind::DocTabs
                             | Kind::CompoundPicker
                             | Kind::Dialer => "  INTERACTIVE",
-                            Kind::Bsp | Kind::Modal => "  LAYOUT PRIMITIVE",
+                            Kind::Bsp | Kind::Modal | Kind::Frame => "  LAYOUT PRIMITIVE",
                             _ => "  DISPLAY WIDGET",
                         },
                         Style::default().fg(palette.muted),
@@ -1064,6 +1067,9 @@ impl Catalog {
     }
 
     fn widget_output(&self, entry: &Entry, content: Rect) -> WidgetOutput {
+        if entry.kind == Kind::Frame {
+            return fixtures::frame::output(self.scenario, content.width.into(), content.height);
+        }
         if entry.kind == Kind::Accordion {
             return self.accordion.output(content.width.into());
         }
@@ -1626,6 +1632,24 @@ mod tests {
 
     fn press(catalog: &mut Catalog, code: KeyCode) -> bool {
         catalog.handle(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[test]
+    fn frame_is_a_launchable_preview_and_opens_both_editors() {
+        let mut c = Catalog::new(Options {
+            item: Kind::Frame,
+            ..Options::default()
+        });
+        let preview = render(&mut c, 130, 38);
+        assert!(preview_matches(&c, &preview));
+        assert!(text(&preview).contains("Write a prompt"));
+        press(&mut c, KeyCode::Enter);
+        assert!(text(&render(&mut c, 90, 22)).contains("input disabled"));
+        press(&mut c, KeyCode::F(2));
+        assert!(text(&render(&mut c, 56, 12)).contains("Filter hosts"));
+        press(&mut c, KeyCode::F(1));
+        assert!(c.live.is_none());
+        assert_eq!(c.selected_entry().unwrap().kind, Kind::Frame);
     }
 
     #[test]
