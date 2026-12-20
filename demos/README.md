@@ -187,6 +187,64 @@ key, and reaches `exhausted: true` with a 1,024-state limit.
 For a minimal Rust definition and the standalone controls, see
 [Assemble a screen](../docs/interface.md).
 
+### Verify the Rich TUI in Newt Agent
+
+The [session epic](https://github.com/Gilamonster-Foundation/newtui/issues/63)
+also covers the live application. Newt Agent controls when the prompt
+accepts input, tracks plan steps and keeps the output archive. Its tests
+run separately from the offline catalog. To practice without an agent, run
+[`just editor`](https://github.com/Gilamonster-Foundation/newtui/blob/7e07380275ba3e113481248f90f030283b0b6889/demos/README.md#try-the-embedded-editors)
+in NewtUI and click between words in a field or the prompt.
+
+In [Newt Agent at the tested revision](https://github.com/Gilamonster-Foundation/newt-agent/tree/e9c77e1e3158ea51da0ae5764245e68e6350d6fa)
+on Unix, run these checks with tmux installed. The tests use disposable
+terminals and a local mock provider. The native scrollback
+checks skip their assertions when tmux is unavailable.
+
+```sh
+cargo test -p newt-tui --features rich-tui,live-spill --lib -- cockpit::session:: session_history::
+cargo test -p newt-tui --features rich-tui,live-spill --lib -- --ignored --test-threads=1 rich_startup_keeps_input_disabled rich_actions_hold_the_draft rich_prompts_plan_and_draft
+cargo test -p newt-tui --features rich-tui,live-spill --lib -- --ignored --test-threads=1 a_real_terminal_keeps_session_history_once a_real_terminal_reflows_a_styled_prompt
+cargo test -p newt-agent --test terminal_exit_pty --test lean_surface_purity --test stdout_purity -- --test-threads=1
+cargo test --locked -p newt-tui --features rich-tui,live-spill --lib -- embedded_editor_ vi_wq_
+```
+
+| Reproduction | What to check |
+| --- | --- |
+| [Startup](https://github.com/Gilamonster-Foundation/newt-agent/pull/3795) | Type and paste before readiness. Inspect startup with F6, resize from 80×24 to 34×13 and back, then leave with Esc. The editor has no queued input and scrollback has one summary. |
+| [Action history](https://github.com/Gilamonster-Foundation/newt-agent/pull/3796) | Press F6, Shift+Tab and Right to inspect a failed command during a retry. Finish the retry and leave with End then Esc. The next insertion still lands in the middle of the draft. |
+| [Prompts and plan](https://github.com/Gilamonster-Foundation/newt-agent/pull/3797) | Reject a send, accept it once, then submit a 200-line paste. Reopen its preview, inspect both ends and resize. Use F7 for the plan while reading an earlier failure. An approval owns the next answer. |
+| [Native scrollback](https://github.com/Gilamonster-Foundation/newt-agent/blob/e9c77e1e3158ea51da0ae5764245e68e6350d6fa/newt-tui/src/cockpit/presenter.rs#L3189-L3221) | Repeatedly open and close a full-height view with new output arriving. All 35 numbered rows remain in order, each once, across the screen and its history. |
+| [Embedded editors](https://github.com/Gilamonster-Foundation/newt-agent/pull/3798) | Set `NEWT_EDIT_MODE` to `vi`, `emacs` or `nano`. Correct a word, enter history, resize and return with Esc. Insert at the saved caret. Repeat with each preset. |
+| [Piped chat](https://github.com/Gilamonster-Foundation/newt-agent/blob/e9c77e1e3158ea51da0ae5764245e68e6350d6fa/newt-cli/tests/terminal_exit_pty.rs#L270-L328) | Feed a long prompt to the CLI with and without `--plain`. The transcript contains one prompt and one reply. The preview handle and focus hints stay off the pipe. |
+
+To test clicks, use a terminal with mouse reporting and start Newt with
+`NEWT_MOUSE=1`. Type `join tests` and click **Session ready** or press F6.
+Narrow the window, click the first `t` in `tests` and type `both` followed
+by a space. The draft should read `join both tests` without sending
+anything. In Vi, press Esc and type `gg0cwRun`. The draft should now
+read `Run both tests`.
+
+To check scrollback, open a tool result during a reply, page through it,
+resize from 80×24 to 36×13 and back, and return to the editor. After exit,
+count one committed prompt, one tool summary and one reply. Repeat with
+`scroll_banner = true` under `[tui]` and with `NO_COLOR=1`. Expanded
+detail and the unsubmitted draft stay out of the log.
+
+The editor test accepts all 200 nonempty lines. The CLI separately limits
+a submission to 64 individual requests. For a two-turn CLI replay, send a
+one-line prompt, then 53 nonempty rows with 147 blank rows interspersed.
+Check the first and last lines and the blank space between. Each turn has
+one prompt and one reply. Pasting 200 independent requests opens a
+clarification question. Press Esc to inspect that submission without
+running it.
+
+The host [keyboard and retention guide](https://github.com/Gilamonster-Foundation/newt-agent/blob/e9c77e1e3158ea51da0ae5764245e68e6350d6fa/docs/decisions/plain_scroller_tui.md#rich-startup-and-inspection-3793)
+and [editing guide](https://github.com/Gilamonster-Foundation/newt-agent/blob/e9c77e1e3158ea51da0ae5764245e68e6350d6fa/docs/decisions/plain_scroller_tui.md#editing-prompts-and-answers)
+cover the live application. F6 opens history and F7 opens the plan.
+In the offline tour, F6 changes the banner policy and F7 cycles the
+spill limit.
+
 ## Try the recursive Accordion
 
 ```sh
