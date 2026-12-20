@@ -1,7 +1,7 @@
 //! Small deterministic command line; selecting a fixture never contacts a service.
 
 use crate::fixtures::{BspPreview, DiffPreview, Kind, Scenario};
-use crate::live::Definition;
+use crate::live::{Definition, Shortcuts};
 use newtui::{DiffGeometry, Key};
 
 pub const HELP: &str = "newtui-catalog — Shawn's custom TUI widgets\n\n\
@@ -14,6 +14,7 @@ Usage: newtui-catalog [--item NAME] [--scenario NAME] [--theme NAME] [--width N]
   --scenario   normal, narrow, empty, error, long\n\
   --theme      dark, light\n\
   --width      Preview content columns, 1..200 (narrow starts at 8)\n\
+  --bind       Live shortcut action=key, repeatable (next=j, previous=k, pause=Ctrl+p)\n\\
   --animate    Advance synthetic numeric samples every 250 ms\n\
   --geometry   Diff layout: unified, split, stat\n\
   --row-offset / --column-offset   Diff source window, starting at 0\n\
@@ -34,7 +35,7 @@ Dialer: Up/Down changes fields, Left/Right adjusts, Enter applies both, Esc canc
 Compound Picker: Tab changes fields, Enter opens or applies, Esc backs out, Ctrl-G switches examples.\n\
 Accordion: c opens the recursive demo. Use i to enter a section, Esc to go back or F1 for the catalog.\n\
 Numeric pieces: Space live/pause, . single step, r reset. Animated BSP: n data/geometry.\n\
-Ctrl-C exits from any mode. All examples use deterministic local data.\n";
+Ctrl-C exits by default. All examples use deterministic local data.\n";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Theme {
@@ -63,6 +64,7 @@ pub struct Options {
     pub item: Kind,
     pub recursive: bool,
     pub live: Option<Definition>,
+    pub live_keys: Shortcuts,
     pub scenario: Scenario,
     pub theme: Theme,
     pub width: u16,
@@ -80,6 +82,7 @@ impl Default for Options {
             item: Kind::Settings,
             recursive: false,
             live: None,
+            live_keys: Shortcuts::default(),
             scenario: Scenario::Normal,
             theme: Theme::Dark,
             width: 48,
@@ -97,9 +100,17 @@ impl Options {
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, String> {
         let mut options = Self::default();
         let mut args = args.into_iter();
+        let mut shortcuts = Vec::new();
         let mut explicit_width = false;
         let mut shrunk = false;
         while let Some(flag) = args.next() {
+            if flag == "--bind" {
+                shortcuts.push(
+                    args.next()
+                        .ok_or_else(|| "--bind needs action=key".to_string())?,
+                );
+                continue;
+            }
             if flag == "--ascii" {
                 options.ascii = true;
                 continue;
@@ -209,6 +220,8 @@ impl Options {
         if shrunk {
             options.bsp.handle(Key::Char('s'));
         }
+        options.live_keys =
+            Shortcuts::parse(&shortcuts.iter().map(String::as_str).collect::<Vec<_>>())?;
         Ok(options)
     }
 }
