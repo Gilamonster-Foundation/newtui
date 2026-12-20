@@ -66,7 +66,16 @@ impl Component for Walk {
                 prior.manual
             };
             assert_eq!(r.manual, expected);
-            assert_eq!(r.expanded, expected.unwrap_or(item.active));
+            // Finishing a job also preserves an open reader who scrolled
+            // away from the tail. A restart still follows the live policy.
+            let was_live = before
+                .items()
+                .iter()
+                .find(|it| it.id == *id)
+                .unwrap()
+                .active;
+            let automatic = item.active || (prior.expanded && (!was_live || !prior.tail));
+            assert_eq!(r.expanded, expected.unwrap_or(automatic));
             let range = a.window(id).unwrap();
             assert!(range.end <= 2 && range.len() <= 1);
             if !r.expanded {

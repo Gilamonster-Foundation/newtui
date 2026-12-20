@@ -49,6 +49,21 @@ fn header(item: &Item, state: FoldState, selected: bool, width: usize, tone: Ton
     fitted_line(runs, width)
 }
 
+fn authored(view: &super::EntryWindow, row: usize, width: usize, line: WidgetLine) -> WidgetLine {
+    let handle = |n: usize| format!("> +{n}");
+    if view.disclosure_row() == Some(row) {
+        let cells = line.runs.iter().map(|run| run.text.chars().count()).sum();
+        if let Some(hint) = view.disclosure(width, cells, |n| handle(n).len()) {
+            let mut shown = fitted_line(line.runs, hint.text_cells);
+            shown
+                .runs
+                .push(Run::new(handle(hint.unread_rows), Tone::Accent));
+            return fitted_line(shown.runs, width);
+        }
+    }
+    fitted_line(line.runs, width)
+}
+
 impl Accordion {
     /// Draw only visible body rows. The host receives the occurrence, source
     /// row and available text width. Status content and palette are host choices.
@@ -71,6 +86,15 @@ impl Accordion {
                     lines.push(header(data, state, selected, width, status(data)));
                 }
                 FoldRow::Body { item, line, .. } => {
+                    if self.presentations[item].inline(&self.items[item]) {
+                        let text = if width == 0 {
+                            WidgetLine::plain("")
+                        } else {
+                            body(&self.items[item], line, width)
+                        };
+                        lines.push(authored(&self.project(item), line, width, text));
+                        continue;
+                    }
                     let indent = if width >= 10 {
                         "    │ "
                     } else if width >= 3 {

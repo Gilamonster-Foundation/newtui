@@ -144,6 +144,7 @@ impl Reading {
     pub(super) fn update(spec: AccordionSpec, prior: Option<(&Item, Self)>, item: &Item) -> Self {
         let mut r = prior.map_or_else(Self::default, |(_, r)| r);
         let was_live = prior.is_some_and(|(old, _)| old.active);
+        let replaced = prior.is_some_and(|(old, _)| old.source() != item.source());
         if item.active && !was_live {
             r.expanded = r.manual.unwrap_or(spec.expand_on_start);
             r.tail = true;
@@ -152,9 +153,13 @@ impl Reading {
             if spec.on_finish == OnFinish::FoldAll && r.manual == Some(true) {
                 r.manual = None;
             }
-            r.expanded = r.manual.unwrap_or(false);
+            // A detached reader is still inspecting the live body. End
+            // restores automatic folding, without clearing explicit pins.
+            let reading =
+                r.expanded && !r.tail && !replaced && spec.on_finish == OnFinish::FoldAutomatic;
+            r.expanded = r.manual.unwrap_or(reading);
         }
-        if prior.is_some_and(|(old, _)| old.source() != item.source()) {
+        if replaced {
             r.offset = 0;
             r.tail = item.active;
         }
@@ -167,5 +172,54 @@ impl Reading {
             self.offset = if self.tail { max } else { self.offset.min(max) };
         }
         self.tail &= item.active;
+    }
+}
+
+#[cfg(test)]
+mod regression {
+    //! #66: finishing a job used to hide the range being read.
+    use super::super::{Accordion, AccordionSpec, Action, Item};
+    use crate::Key;
+    fn job(active: bool, rows: usize) -> Item {
+        Item::new("build", "Build", "")
+            .active(active)
+            .detail("log", rows)
+    }
+
+    #[test]
+    fn reading_earlier_output_keeps_the_window_open_through_completion() {
+        let mut list = Accordion::new(AccordionSpec::new(20, 7), [job(true, 20)]).unwrap();
+        assert_eq!(list.dispatch(Key::PageUp), Action::Scrolled(6));
+        list.refresh([job(true, 27)]).unwrap();
+        list.refresh([job(false, 29)]).unwrap();
+        assert_eq!(list.window("build"), Some(6..13));
+        assert!(!list.following());
+    }
+
+    #[test]
+    fn replacing_the_source_cannot_pin_an_unread_body_on_completion() {
+        let mut list = Accordion::new(AccordionSpec::new(20, 7), [job(true, 20)]).unwrap();
+        list.dispatch(Key::PageUp);
+        list.refresh([job(false, 0).detail("replacement", 100)])
+            .unwrap();
+        assert_eq!(list.window("build"), Some(0..0));
+        assert_eq!(list.reading("build").unwrap().offset, 0);
+    }
+
+    #[test]
+    fn end_resumes_automatic_folding_without_unpinning_a_manual_choice() {
+        for pinned in [false, true] {
+            let mut list = Accordion::new(AccordionSpec::new(20, 7), [job(true, 20)]).unwrap();
+            if pinned {
+                list.dispatch(Key::Right);
+            }
+            list.dispatch(Key::PageUp);
+            list.dispatch(Key::End);
+            list.refresh([job(false, 29)]).unwrap();
+            assert_eq!(
+                list.window("build"),
+                Some(if pinned { 22..29 } else { 0..0 })
+            );
+        }
     }
 }

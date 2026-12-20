@@ -79,6 +79,8 @@ struct Item {
     offset: usize,
     expanded: bool,
     live: bool,
+    // An authored preview occupies exactly these rows, with no separate header.
+    inline: Option<usize>,
 }
 
 /// Selection, folding and scrolling over host-owned bodies.
@@ -124,12 +126,13 @@ impl FoldList {
     // frame contributes just a header, with its count drawn inside it.
     pub(super) fn from_windows(
         limits: FoldLimits,
-        windows: impl Iterator<Item = (usize, usize)>,
+        windows: impl Iterator<Item = (usize, usize, Option<usize>)>,
         selected: usize,
         top: usize,
     ) -> Self {
         let items = windows
-            .map(|(rows, offset)| Item {
+            .map(|(rows, offset, inline)| Item {
+                inline,
                 rows,
                 offset,
                 expanded: rows > 0,
@@ -159,6 +162,7 @@ impl FoldList {
         let items = rows
             .into_iter()
             .map(|rows| Item {
+                inline: None,
                 rows,
                 offset: 0,
                 expanded: false,
@@ -380,6 +384,7 @@ impl FoldList {
 
     fn append(&mut self, rows: usize, live: bool) -> usize {
         self.items.push(Item {
+            inline: None,
             rows,
             offset: 0,
             expanded: false,
@@ -423,6 +428,9 @@ impl FoldList {
     /// Header plus body rows, including a collapsed item's hint.
     fn frame(&self, index: usize) -> usize {
         let item = &self.items[index];
+        if let Some(height) = item.inline {
+            return height;
+        }
         let body = match self.fold(item) {
             FoldState::Plain => item.rows,
             FoldState::Collapsed => self.preview() + 1,
@@ -437,6 +445,13 @@ impl FoldList {
 
     fn frame_row(&self, index: usize, row: usize) -> FoldRow {
         let item = &self.items[index];
+        if item.inline.is_some() {
+            return FoldRow::Body {
+                item: index,
+                line: item.offset + row,
+                bar: BarCell::None,
+            };
+        }
         let state = self.fold(item);
         let Some(body) = row.checked_sub(1) else {
             return FoldRow::Header {
