@@ -1,7 +1,9 @@
 //! Live-session catalog example. The timed tour and the keyboard both drive
 //! the same two scenes. User input stops scripted gestures, never the jobs.
 mod definition;
+mod fields;
 mod keys;
+mod pointer;
 mod render;
 mod scene;
 mod story;
@@ -17,6 +19,7 @@ use definition::Pin;
 use keys::Shortcut as S;
 pub use keys::Shortcuts;
 use newtui::{
+    editor::Edit,
     interface::{Control, Slot},
     Key,
 };
@@ -37,6 +40,8 @@ pub(super) enum Response {
 
 pub(super) struct Demo {
     keys: Shortcuts,
+    targets: pointer::Targets,
+    fields: fields::Fields,
     current: Scene,
     other: Scene,
     theme: Theme,
@@ -45,6 +50,18 @@ pub(super) struct Demo {
     ascii: bool,
     guide: bool,
     narrow: bool,
+}
+
+#[cfg(test)]
+fn snapshot(
+    editor: &newtui::editor::Editor,
+) -> (String, usize, Edit, Option<newtui::editor::Mode>) {
+    (
+        editor.text(),
+        editor.cursor_byte(),
+        editor.edit(),
+        editor.mode(),
+    )
 }
 
 impl Demo {
@@ -56,6 +73,8 @@ impl Demo {
         };
         Self {
             keys: Shortcuts::default(),
+            targets: pointer::Targets::default(),
+            fields: fields::Fields::default(),
             current: Scene::new(layout),
             other: Scene::new(alternate),
             theme,
@@ -77,6 +96,40 @@ impl Demo {
         self
     }
 
+    pub(super) fn with_editor(mut self, preset: Edit) -> Self {
+        self.current.editor.set_mode(preset);
+        self.other.editor.set_mode(preset);
+        self
+    }
+
+    pub(super) fn with_fields(mut self, open: bool) -> Self {
+        self.fields.open = open;
+        self
+    }
+
+    pub(super) fn paste(&mut self, text: &str) -> bool {
+        if self.fields.active() && !self.guide {
+            let editor = &mut self.fields.inputs[self.fields.selected];
+            if editor.ex().is_some() || editor.confirming() {
+                return false;
+            }
+            editor.insert(text);
+            self.fields.notice = None;
+            return true;
+        }
+        if self.guide
+            || !self.current.accepts_input()
+            || self.current.editor.ex().is_some()
+            || self.current.editor.confirming()
+        {
+            return false;
+        }
+        self.tour = false;
+        self.current.editor.insert(text);
+        self.current.refresh();
+        true
+    }
+
     fn swap(&mut self) {
         std::mem::swap(&mut self.current, &mut self.other);
         self.current.size = self.other.size;
@@ -85,7 +138,9 @@ impl Demo {
 
     fn restart(&mut self) {
         let size = self.current.size;
+        let preset = self.current.editor.edit();
         self.current = Scene::new(self.current.def.clone());
+        self.current.editor.set_mode(preset);
         self.current.size = size;
         self.current.measure();
         self.tour = true;
@@ -150,9 +205,11 @@ impl Demo {
             57..=60 => {
                 let end = (s.tick - 56) * 7;
                 s.editor
-                    .insert(&story::DRAFT[s.editor.text.len()..end.min(story::DRAFT.len())]);
+                    .insert(&story::DRAFT[s.editor.text().len()..end.min(story::DRAFT.len())]);
             }
-            61 => s.editor.cursor = "Also check the ".len(),
+            61 => {
+                s.editor.set_cursor_byte("Also check the ".len());
+            }
             63 => {
                 s.first();
                 s.key(Key::Right);
@@ -188,12 +245,26 @@ impl Demo {
     }
 
     pub(super) fn handle(&mut self, event: KeyEvent) -> Response {
-        let Some(action) = self
-            .keys
-            .resolve(event, !self.guide && self.current.focus() == Focus::Input)
-        else {
+        let Some(action) = self.keys.resolve(
+            event,
+            !self.guide && (self.fields.active() || self.current.focus() == Focus::Input),
+        ) else {
+            if !self.guide && Shortcuts::preset_key(event) {
+                if self.fields.active() {
+                    self.fields
+                        .apply(newtui::editor::Command::Key(event.into()));
+                } else if self.current.accepts_input() {
+                    self.tour = false;
+                    self.current
+                        .preset(newtui::editor::Command::Key(event.into()));
+                }
+            }
             return Response::Stay;
         };
+        self.action(action)
+    }
+
+    fn action(&mut self, action: S) -> Response {
         if self.guide && matches!(action, S::Browse(Key::Esc) | S::Help) {
             self.guide = false;
             return Response::Stay;
@@ -201,6 +272,20 @@ impl Demo {
         match action {
             S::Quit => return Response::Quit,
             S::Catalog => return Response::Catalog,
+            S::Fields => {
+                self.guide = false;
+                self.fields.open = !self.fields.open;
+                self.fields.blurred = false;
+            }
+            S::Mode => {
+                if self.fields.active() {
+                    fields::cycle(&mut self.fields.inputs[self.fields.selected]);
+                    self.fields.notice = None;
+                } else if self.current.focus() == Focus::Input {
+                    fields::cycle(&mut self.current.editor);
+                    self.current.notice = Some(fields::label(&self.current.editor).into());
+                }
+            }
             S::Switch => {
                 self.tour = false;
                 self.swap();
@@ -237,6 +322,10 @@ impl Demo {
             S::Ascii => self.ascii = !self.ascii,
             S::Help => self.guide = true,
             S::Width => self.narrow = !self.narrow,
+            S::Edit(key) if self.fields.active() && !self.guide => {
+                self.fields.key(key);
+                return Response::Stay;
+            }
             S::Browse(key) | S::Edit(key) => {
                 if self.guide
                     || (!self.current.ready()
@@ -259,6 +348,11 @@ impl Demo {
         let label = |a| self.keys.label(a);
         let back = label(S::Browse(Key::Esc));
         let latest = label(S::Browse(Key::End));
+        if !self.tour && s.focus() == Focus::Input {
+            if let Some(status) = s.edit_status(&self.keys) {
+                return status;
+            }
+        }
         if !self.tour {
             let up = label(S::Browse(Key::Up));
             let down = label(S::Browse(Key::Down));
