@@ -78,6 +78,17 @@ pub struct Policy {
     pub hide_when_empty: bool,
 }
 
+impl Policy {
+    /// Rows below the handle, using a percentage of the granted body.
+    /// At least one detail row fits beside a handle in two or more rows.
+    #[must_use]
+    pub fn detail_rows(self, body: usize) -> usize {
+        let percent = usize::from(self.window_percent.min(100));
+        let budget = (body / 100) * percent + (body % 100) * percent / 100;
+        budget.max(2).min(body).saturating_sub(1)
+    }
+}
+
 impl Default for Policy {
     fn default() -> Self {
         Self {
