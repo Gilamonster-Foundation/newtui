@@ -2,6 +2,7 @@
 //! the combinations that the offline story can actually supply.
 #[path = "../../../examples/support/live_layouts.rs"]
 mod layouts;
+mod runbook;
 pub(super) use newtui::interface::Pin;
 use newtui::interface::{
     documents::{read, Format},
@@ -104,7 +105,11 @@ impl Definition {
 
     pub(super) fn parse(text: &str, yaml: bool) -> Result<Self, String> {
         let format = if yaml { Format::Yaml } else { Format::Json };
-        let layout = Self(read(text, format, &layouts::bindings()).map_err(|e| e.to_string())?);
+        Self::accept(read(text, format, &layouts::bindings()).map_err(|e| e.to_string())?)
+    }
+
+    fn accept(bound: Bound) -> Result<Self, String> {
+        let layout = Self(bound);
         let source = |slot| layout.child(slot).and_then(|n| n.control.source());
         if source(Slot::Header) != Some("status")
             || !matches!(source(Slot::Body), Some("events" | "hosts"))
