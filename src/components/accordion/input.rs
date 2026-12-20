@@ -37,8 +37,14 @@ pub enum Action {
 impl Accordion {
     /// Handle a click at a zero-based viewport row. Body clicks belong to the host.
     pub fn click(&mut self, row: usize) -> Action {
-        let Some(FoldRow::Header { item, .. }) = self.layout().get(row).copied() else {
-            return Action::Ignored;
+        let item = match self.layout().get(row).copied() {
+            Some(FoldRow::Header { item, .. }) => item,
+            Some(FoldRow::Body { item, line, .. })
+                if self.project(item).disclosure_row() == Some(line) =>
+            {
+                item
+            }
+            _ => return Action::Ignored,
         };
         self.selected = Some(item);
         self.child = false;
@@ -46,6 +52,10 @@ impl Accordion {
     }
 
     fn expand(&mut self, i: usize, open: bool) -> Action {
+        let p = self.presentations[i];
+        if p.inline(&self.items[i]) && !p.disclosure_needed(self.items[i].rows()) {
+            return Action::Ignored;
+        }
         self.following = false;
         let row = self.anchor_row();
         let item = &self.items[i];
@@ -73,9 +83,12 @@ impl Accordion {
     fn advance(&mut self, i: usize, key: Key) -> Action {
         let forward = matches!(key, Key::Down | Key::PageDown | Key::Tab);
         let page = matches!(key, Key::PageDown | Key::PageUp);
-        let cap = self.spec.cap();
+        let cap = self.capacity(i);
         let reading = &mut self.readings[i];
-        if !matches!(key, Key::Tab | Key::BackTab) && reading.expanded && cap > 0 {
+        if !matches!(key, Key::Tab | Key::BackTab)
+            && self.presentations[i].scrollable(&self.items[i], *reading)
+            && cap > 0
+        {
             let step = if page { cap } else { 1 };
             let max = self.items[i].rows().saturating_sub(cap);
             let next = if forward {
@@ -170,6 +183,10 @@ impl Component for Accordion {
                 "Unavailable"
             } else if item.rows() == 0 {
                 "Empty"
+            } else if self.presentations[i].inline(item)
+                && !self.presentations[i].disclosure_needed(item.rows())
+            {
+                "Text"
             } else if r.expanded {
                 "Open"
             } else {
@@ -177,7 +194,7 @@ impl Component for Accordion {
             };
             let mut row = Row::new(&item.summary, &item.status).note(state);
             row.selected = self.selected == Some(i);
-            row.adjustable = item.detail.is_some();
+            row.adjustable = item.detail.is_some() && state != "Text";
             view = view.row(row);
         }
         view.footer(if self.child {
@@ -200,7 +217,18 @@ impl Component for Accordion {
             .and(s.follow_latest)
             .and(s.expand_on_start)
             .and(s.on_finish as u8);
-        for (item, r) in self.items.iter().zip(&self.readings) {
+        for ((item, r), presentation) in self
+            .items
+            .iter()
+            .zip(&self.readings)
+            .zip(&self.presentations)
+        {
+            fp = match presentation {
+                super::Presentation::Activity => fp.and("activity"),
+                super::Presentation::Authored { preview_rows } => {
+                    fp.and("authored").and(preview_rows)
+                }
+            };
             fp = fp
                 .and(&item.id)
                 .and(item.active)
