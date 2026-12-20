@@ -13,7 +13,10 @@ mod walk;
 use super::{map_key, options::Theme};
 pub use definition::Definition;
 use definition::Pin;
-use newtui::Key;
+use newtui::{
+    interface::{Control, Slot},
+    Key,
+};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use scene::{Focus, Scene};
 
@@ -58,7 +61,7 @@ impl Demo {
 
     fn restart(&mut self) {
         let size = self.current.size;
-        self.current = Scene::new(self.current.def);
+        self.current = Scene::new(self.current.def.clone());
         self.current.size = size;
         self.tour = true;
         self.paused = false;
@@ -180,25 +183,29 @@ impl Demo {
                 self.restart();
             }
             F(5) => self.paused = !self.paused,
-            F(6) => {
-                let pin = &mut self.current.def.banner;
-                *pin = match pin {
-                    Pin::OnReach => Pin::Scroll,
-                    Pin::Scroll => Pin::OnReach,
-                };
-            }
-            F(7) => {
-                let cap = &mut self.current.def.history.window_percent;
-                *cap = match *cap {
-                    25 => 40,
-                    40 => 60,
-                    _ => 25,
-                };
-            }
-            F(8) => {
-                let rows = &mut self.current.def.history.preview_rows;
-                *rows = if *rows == 0 { 3 } else { 0 };
-            }
+            F(6) => self.current.def.tune(Slot::Header, |control| {
+                if let Control::Status { pin, .. } = control {
+                    *pin = if *pin == Pin::Scroll {
+                        Pin::OnReach
+                    } else {
+                        Pin::Scroll
+                    };
+                }
+            }),
+            F(7) => self.current.def.tune(Slot::Body, |control| {
+                if let Control::Accordion { policy, .. } = control {
+                    policy.window_percent = match policy.window_percent {
+                        25 => 40,
+                        40 => 60,
+                        _ => 25,
+                    };
+                }
+            }),
+            F(8) => self.current.def.tune(Slot::Body, |control| {
+                if let Control::Accordion { policy, .. } = control {
+                    policy.preview_rows = if policy.preview_rows == 0 { 3 } else { 0 };
+                }
+            }),
             F(9) => self.ascii = !self.ascii,
             F(10) => self.guide = true,
             F(11) => self.narrow = !self.narrow,

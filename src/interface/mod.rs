@@ -18,6 +18,8 @@
 //! ```
 mod binding;
 mod definition;
+#[cfg(feature = "layout-documents")]
+pub mod documents;
 pub mod runtime;
 
 pub use binding::{Bindings, Bound, Invalid, Source};
