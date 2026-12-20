@@ -118,10 +118,12 @@ and press `d` to dismiss it. F4 resets the demonstration.
 
 The catalog accepts [session YAML](layouts/session.yaml), [session JSON](layouts/session.json),
 [deployment YAML](layouts/deployment.yaml) and [deployment JSON](layouts/deployment.json).
-Edit a copy and pass its path with `--layout`. For example, set `banner` to
-`scroll`, `history.window_percent` to 25 and `history.preview_rows` to 1.
-Zero preview rows means show all. The spill budget includes the header.
-Omit `above_input` to remove the plan. Each source uses its own editor.
+Edit a copy and pass its path with `--layout`. Set `pin` on the banner
+to `scroll`. On the history node, set `window_percent` to 25 and
+`preview_rows` to 1. Zero preview rows means show all. The spill budget
+includes the header. Remove the `above_input` node to omit the plan.
+The [version 1 tree](../docs/interface.md#optional-json-and-yaml-layouts)
+replaces the original flat demo format. Each source uses its own editor.
 `events` binds to `draft` and `hosts` binds to `filter`.
 
 The equivalent typed entry point is
