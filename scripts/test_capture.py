@@ -41,7 +41,7 @@ elif tool == "selected-vhs":
         assert os.environ["COLORTERM"] == "truecolor"
         assert os.environ["NEWTUI_DEMO_BIN"] == str(root / "build with spaces" / "actual-demo")
         name = Path(args[0]).stem
-        if name in ("recursive_accordion", "live_session", "live_session_scroll", "deployment"):
+        if name in ("recursive_accordion", "live_session", "live_session_scroll", "deployment", "editor"):
             assert os.environ["NEWTUI_CATALOG_BIN"] == str(root / "build with spaces" / "actual-newtui-catalog")
         if name != os.environ.get("MISSING_TAPE"):
             Path(f"demos/{name}.gif").write_text(f"fresh gif {name}")
@@ -122,7 +122,7 @@ class CaptureTests(unittest.TestCase):
         self.assertFalse((self.root / "demos/captures/b.md").exists())
 
     def test_full_screen_examples_record_the_catalog_executable(self):
-        for name in ("recursive_accordion", "live_session", "live_session_scroll", "deployment"):
+        for name in ("recursive_accordion", "live_session", "live_session_scroll", "deployment", "editor"):
             with self.subTest(name=name):
                 (self.root / "demos" / f"{name}.tape").write_text(f"Output demos/{name}.gif\n")
                 result = self.capture(name)
