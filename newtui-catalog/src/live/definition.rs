@@ -1,112 +1,122 @@
-//! A small closed vocabulary for these two scenes. The host binds every slot.
-//! No callbacks, commands, retained output or draft text enter a definition.
-use content_addressable::{canonical, ContentAddressable, ContentError};
-use serde::{Deserialize, Serialize};
+//! The two fixture hosts share the public adapter. This layer only checks
+//! the combinations that the offline story can actually supply.
+#[path = "../../../examples/support/live_layouts.rs"]
+mod layouts;
+pub(super) use newtui::interface::Pin;
+use newtui::interface::{
+    documents::{read, Format},
+    Bound, Control, Node, Policy, Slot,
+};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Pin {
-    OnReach,
-    Scroll,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Feed {
-    Events,
-    Hosts,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Input {
-    Draft,
-    Filter,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Accessory {
-    Steps,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct History {
-    pub source: Feed,
-    pub window_percent: u8,
-    /// Zero shows all text.
-    pub preview_rows: u8,
-}
-
-/// A versioned frame with a status banner, history, optional accessory and editor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Definition {
-    version: u8,
-    pub(super) banner: Pin,
-    pub(super) history: History,
-    pub(super) above_input: Option<Accessory>,
-    pub(super) input: Input,
-}
-
-impl ContentAddressable for Definition {
-    fn canonical_form(&self) -> Result<Vec<u8>, ContentError> {
-        canonical::to_canonical_dagcbor(self)
-    }
-}
+/// A validated, versioned layout supported by the local catalog host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Definition(Bound);
 
 impl Definition {
     pub fn session() -> Self {
-        Self {
-            version: 1,
-            banner: Pin::OnReach,
-            history: History {
-                source: Feed::Events,
-                window_percent: 40,
-                preview_rows: 3,
-            },
-            above_input: Some(Accessory::Steps),
-            input: Input::Draft,
-        }
+        Self(
+            layouts::session()
+                .bind(&layouts::bindings())
+                .expect("session fixture"),
+        )
     }
 
     pub fn deployment() -> Self {
-        Self {
-            banner: Pin::Scroll,
-            history: History {
-                source: Feed::Hosts,
-                ..Self::session().history
-            },
-            above_input: None,
-            input: Input::Filter,
-            ..Self::session()
+        Self(
+            layouts::deployment()
+                .bind(&layouts::bindings())
+                .expect("deployment fixture"),
+        )
+    }
+
+    pub fn bound(&self) -> &Bound {
+        &self.0
+    }
+
+    pub(super) fn child(&self, slot: Slot) -> Option<&Node> {
+        self.0.definition().root.child(slot)
+    }
+
+    pub(super) fn hosts(&self) -> bool {
+        self.child(Slot::Body).and_then(|n| n.control.source()) == Some("hosts")
+    }
+
+    pub(super) fn policy(&self) -> Policy {
+        match self.child(Slot::Body).map(|n| &n.control) {
+            Some(Control::Accordion { policy, .. }) => *policy,
+            _ => unreachable!("validated body"),
         }
     }
 
-    pub(super) fn hosts(self) -> bool {
-        self.history.source == Feed::Hosts
+    pub(super) fn pin(&self) -> Pin {
+        match self.child(Slot::Header).map(|n| &n.control) {
+            Some(Control::Status { pin, .. }) => *pin,
+            _ => unreachable!("validated banner"),
+        }
+    }
+
+    pub(super) fn tune(&mut self, slot: Slot, change: impl FnOnce(&mut Control)) {
+        let mut def = self.0.definition().clone();
+        if let Control::Frame(children) = &mut def.root.control {
+            if let Some(node) = children.iter_mut().find(|n| n.slot == Some(slot)) {
+                change(&mut node.control);
+            }
+        }
+        self.0
+            .replace(def, &layouts::bindings())
+            .expect("local controls select valid policies");
+    }
+
+    // The guide has nine rows available at the recording size. Show the
+    // current bindings and editable properties without truncating a document.
+    pub(super) fn outline(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for slot in [Slot::Header, Slot::Body, Slot::AboveInput, Slot::Footer] {
+            if let Some(node) = self.child(slot) {
+                lines.push(format!(
+                    "{}   {}",
+                    node.id,
+                    node.control.source().unwrap_or_default()
+                ));
+                match node.control {
+                    Control::Status { pin, .. } => lines.push(format!(
+                        "  pin: {}",
+                        if pin == Pin::Scroll {
+                            "scroll"
+                        } else {
+                            "on_reach"
+                        }
+                    )),
+                    Control::Accordion { policy, .. } if slot == Slot::Body => {
+                        lines.push(format!("  window_percent: {}", policy.window_percent));
+                        lines.push(format!("  preview_rows: {}", policy.preview_rows));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        lines
     }
 
     pub(super) fn parse(text: &str, yaml: bool) -> Result<Self, String> {
-        let def: Self = if yaml {
-            yaml_serde::from_str(text).map_err(|e| e.to_string())?
-        } else {
-            serde_json::from_str(text).map_err(|e| e.to_string())?
-        };
-        if def.version != 1 {
-            return Err("expected version 1".into());
+        let format = if yaml { Format::Yaml } else { Format::Json };
+        let layout = Self(read(text, format, &layouts::bindings()).map_err(|e| e.to_string())?);
+        let source = |slot| layout.child(slot).and_then(|n| n.control.source());
+        if source(Slot::Header) != Some("status")
+            || !matches!(source(Slot::Body), Some("events" | "hosts"))
+        {
+            return Err("expected a status header and an events or hosts body".into());
         }
-        if !(1..=100).contains(&def.history.window_percent) {
-            return Err("history.window_percent must be 1..100".into());
+        let editor = if layout.hosts() { "filter" } else { "draft" };
+        if source(Slot::Footer) != Some(editor) {
+            return Err(format!("expected a {editor} footer for this feed"));
         }
-        if def.hosts() != (def.input == Input::Filter) {
-            return Err("input must bind draft to events or filter to hosts".into());
+        if let Some(node) = layout.child(Slot::AboveInput) {
+            if layout.hosts() || node.control.source() != Some("steps") {
+                return Err("above_input needs a steps source in the session".into());
+            }
         }
-        if def.hosts() && def.above_input.is_some() {
-            return Err("above_input needs a steps source, unavailable for hosts".into());
-        }
-        Ok(def)
+        Ok(layout)
     }
 
     pub fn read(path: &str) -> Result<Self, String> {
