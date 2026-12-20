@@ -8,6 +8,7 @@ heat meter, gauge, bar, core grid, plan checklist and diff display; linked pane 
 [searchable pickers](CATALOG.md#picker--search-and-preview-a-single-choice),
 [live summaries](CATALOG.md#accordion--live-summaries),
 [document tabs](CATALOG.md#doc_tabs--document-tabs),
+[embedded editors](CATALOG.md#embedded-editors),
 [compound forms](CATALOG.md#compound_picker--confirm-a-selection-across-fields),
 [inline dials](CATALOG.md#dialer--step-through-ordered-choices), folding output frames,
 ratio BSP panel geometry; the modal height policy; the optional
@@ -22,6 +23,17 @@ deep inventory of what the crate actually ships today, with per-component
 acceptance properties and runnable examples, see the [component, widget, and layout
 catalogue](CATALOG.md); for how components and widgets are both tested, the
 [testing model](testing-model.md).
+
+## Embedded editors
+
+Run `just editor`. The deployment draft puts an Emacs environment field,
+a Nano rollout label and a multiline Vi note beside a live session. Each
+field retains its own cursor, text, selection and undo history.
+
+[![Changing a deployment draft with clicks, Tab and a Vi selection](../demos/editor.gif)](../demos/README.md#try-the-embedded-editors)
+
+[Try the walkthrough](../demos/README.md#try-the-embedded-editors) or
+[embed an editor](interface.md#embed-one-editor-per-field).
 
 ## Accordion
 
