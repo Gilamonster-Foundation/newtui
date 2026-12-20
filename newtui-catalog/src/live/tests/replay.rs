@@ -90,8 +90,8 @@ fn both_banner_policies_hold_the_same_line_at_all_three_limits() {
                 !after.contains("Opening session") && after.matches("Session ready").count() == 1
             );
             d.advance(39);
-            let draft = d.current.editor.clone();
-            assert_eq!(draft.cursor, "Also check the ".len());
+            let draft = snapshot(&d.current.editor);
+            assert_eq!(draft.1, "Also check the ".len());
             d.advance(TOUR_SUBMIT + story::CHECKED - 64);
             for (width, height) in [(44, 16), (80, 24)] {
                 let out = screen(&mut d, width, height);
@@ -100,7 +100,7 @@ fn both_banner_policies_hold_the_same_line_at_all_three_limits() {
                 let start = s.history().window("startup").unwrap().start;
                 assert_eq!(s.part(&s.entries[0], &s.frame()).rows[start].line, 5);
                 assert!(out.contains(story::STARTUP[5]), "{out}");
-                assert_eq!(draft, s.editor);
+                assert_eq!(draft, snapshot(&s.editor));
                 assert_eq!(s.progress(), 1);
                 assert_eq!(
                     s.ui.region("prompt").unwrap().region.area.y + s.frame().help as u16,
@@ -113,7 +113,7 @@ fn both_banner_policies_hold_the_same_line_at_all_three_limits() {
             }
             assert_eq!(d.current.focus(), Focus::Input);
             assert!(d.current.history().following());
-            assert_eq!(draft, d.current.editor);
+            assert_eq!(draft, snapshot(&d.current.editor));
         }
         assert_eq!(heights[1], heights[0] + 1);
     }
