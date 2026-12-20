@@ -158,6 +158,73 @@ binding. For a child with its own modal editor, handle the mode's Escape
 first and pass a Back request to the parent when the child is ready to leave.
 The map belongs to the host and survives changing a layout.
 
+## Embed one editor per field
+
+Enable `editor` to use the same widget in a chat prompt, a search bar or a
+form. The default build still has no runtime dependencies. Add `ratatui` for
+the terminal adapter if your host already receives Crossterm events.
+
+```rust
+# #[cfg(all(feature = "editor", feature = "ratatui"))]
+# {
+use newtui::editor::{ctrl, Bindings, Command, Edit, Editor, Step};
+use ratatui::{buffer::Buffer, layout::Rect, widgets::{Block, Widget}};
+
+let mut prompt = Editor::new(Edit::Vi);
+let mut target = Editor::single_line(Edit::Nano);
+let mut label = Editor::single_line(Edit::Emacs);
+prompt.insert("Compare the logs");
+target.set_text("eu-west");
+label.set_placeholder("Deployment name");
+
+let mut keys = Bindings::default();
+keys.replace(Command::Submit, [ctrl('s')]);
+if prompt.handle_with(ctrl('s'), &keys) == Step::Submit {
+    let request = prompt.text();
+    // Validate and accept in the host before clearing the draft.
+    assert_eq!(request, "Compare the logs");
+}
+
+// Any parent widget can grant a child its inner rectangle.
+let outer = Rect::new(2, 1, 32, 6);
+let block = Block::bordered().title("Prompt");
+let inner = block.inner(outer);
+let mut buf = Buffer::empty(Rect::new(0, 0, 40, 8));
+block.render(outer, &mut buf);
+(&prompt).render(inner, &mut buf);
+# }
+```
+
+On a frame, call `frame.render_widget(&prompt, inner)`. Keep the instance
+between draws. Send key presses and repeats only to the focused, enabled
+instance. In a bound layout, check `ui.focused()` and the placement's
+`enabled` flag first. Let the editor handle a pending Vi command or Escape
+before asking the parent to leave a region. Deliver a bracketed paste as
+one `insert`. Single-line fields replace line endings with spaces.
+
+| Need | API |
+|---|---|
+| Use the preset | `editor.handle(event.into())` with both features, or build an `editor::Input` |
+| Customize or omit keys | `Bindings::default()`, `Bindings::new()` and `handle_with` |
+| Remap a motion only in Normal and Visual modes | `keys.normal.replace(Command::Key(press(Key::Char('h'))), [press(Key::Char('z'))])` using `editor::{press, Key}` |
+| Position the caret from a pointer | `editor.click(inner, column, row)` takes absolute cells and the last rendered rectangle. It accounts for scrolling, soft wrapping and wide characters. |
+| Change the editing preset in place | `set_mode(Edit::Emacs)` preserves text, undo and cursor |
+| Render a host-specific gutter | `lines`, `cursor`, `cursor_byte`, `selection_bytes`, `mode`, `ex`, `confirming` |
+| Keep a Vi session across mounts | `take_vi` and `restore_vi` move the modal state without copying text |
+| Validate or cancel | Respond to `Step::Submit`, `SubmitQuit`, `Eof` and `Tab` in the parent |
+
+The editor implements the prompt editing commands from Newt Agent, including
+Vi counts, operators, character searches, jumps and the local `:` line.
+It also supports characterwise Visual selection with `v`. `:w` requests
+acceptance. `:wq` asks for confirmation and `:q` requests exit. No command
+opens a file, executes a shell or takes ownership of the terminal.
+The host owns mouse capture and routing. For instance, enable Crossterm's
+`EnableMouseCapture` on entry, forward left-button presses over enabled
+fields, and pair it with `DisableMouseCapture` on exit. For custom rendering,
+map cells back to source text and call `set_cursor_byte`.
+The [form example](../newtui-catalog/src/live/render/fields.rs) shows how
+to place three independently styled editors inside one container.
+
 ## Optional JSON and YAML layouts
 
 Typed Rust hosts need no features. For documents enable `layout-documents`
