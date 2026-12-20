@@ -3,6 +3,8 @@
 mod input;
 mod render;
 mod spec;
+mod window;
+pub use window::{Disclosure, EntryWindow, Presentation};
 
 use super::fold_list::{FoldLimits, FoldList, FoldRow, FoldState};
 pub use input::Action;
@@ -18,6 +20,7 @@ pub struct Accordion {
     spec: AccordionSpec,
     items: Vec<Item>,
     readings: Vec<Reading>,
+    presentations: Vec<Presentation>,
     selected: Option<usize>,
     following: bool,
     child: bool,
@@ -38,6 +41,7 @@ impl Accordion {
             spec,
             items: vec![],
             readings: vec![],
+            presentations: vec![],
             selected: None,
             following: spec.follow_latest,
             child: false,
@@ -54,7 +58,19 @@ impl Accordion {
     /// # Errors
     /// Duplicate IDs leave the previous snapshot and all reader state intact.
     pub fn refresh(&mut self, items: impl IntoIterator<Item = Item>) -> Result<(), DuplicateId> {
-        let items: Vec<_> = items.into_iter().collect();
+        self.refresh_entries(items.into_iter().map(|item| (item, Presentation::Activity)))
+    }
+
+    /// Replace the snapshot, mixing authored entries and live summaries.
+    /// The host supplies row counts after wrapping for the current width.
+    ///
+    /// # Errors
+    /// Repeated occurrence IDs leave the previous snapshot intact.
+    pub fn refresh_entries(
+        &mut self,
+        entries: impl IntoIterator<Item = (Item, Presentation)>,
+    ) -> Result<(), DuplicateId> {
+        let (items, presentations): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
         let mut ids = BTreeSet::new();
         for item in &items {
             if !ids.insert(&item.id) {
@@ -70,9 +86,14 @@ impl Accordion {
             .collect();
         let readings = items
             .iter()
-            .map(|item| {
+            .zip(&presentations)
+            .map(|(item, presentation)| {
                 let prior = old
                     .get(&item.id)
+                    .filter(|&&i| {
+                        std::mem::discriminant(&self.presentations[i])
+                            == std::mem::discriminant(presentation)
+                    })
                     .map(|&i| (&self.items[i], self.readings[i]));
                 Reading::update(self.spec, prior, item)
             })
@@ -92,6 +113,7 @@ impl Accordion {
                 old.id == new.id && old.source() == new.source()
             });
         }
+        self.presentations = presentations;
         self.items = items;
         self.readings = readings;
         self.selected = if initial && !self.items.is_empty() {
@@ -148,14 +170,8 @@ impl Accordion {
     /// None means the occurrence or its detail is unavailable.
     #[must_use]
     pub fn window(&self, id: &str) -> Option<Range<usize>> {
-        let i = self.index(id)?;
-        let rows = self.items[i].detail.as_ref()?.rows;
-        let reading = self.readings[i];
-        Some(if reading.expanded && self.spec.cap() > 0 {
-            reading.offset..reading.offset + rows.min(self.spec.cap())
-        } else {
-            0..0
-        })
+        let projection = self.entry_window(id)?;
+        projection.total.map(|_| projection.rows)
     }
 
     /// First visible row in the list.
@@ -164,7 +180,7 @@ impl Accordion {
         self.top
     }
 
-    /// Combined row count including exactly one header per collapsed item.
+    /// Combined row count, including one header per activity.
     #[must_use]
     pub fn total_rows(&self) -> usize {
         self.geometry().total_rows()
@@ -211,11 +227,14 @@ impl Accordion {
             window: self.spec.window,
             preview: 0,
         };
-        let windows = self.items.iter().zip(&self.readings).map(|(item, r)| {
-            if r.expanded && self.spec.cap() > 0 {
-                (item.rows(), r.offset)
+        let windows = self.items.iter().enumerate().map(|(i, item)| {
+            let view = self.project(i);
+            if self.presentations[i].inline(item) {
+                (item.rows(), view.rows.start, Some(view.rows.len()))
+            } else if view.rows.is_empty() {
+                (0, 0, None)
             } else {
-                (0, 0)
+                (item.rows(), view.rows.start, None)
             }
         });
         FoldList::from_windows(limits, windows, self.selected.unwrap_or(0), self.top)
@@ -238,8 +257,9 @@ impl Accordion {
     }
 
     fn reflow(&mut self, row: Option<usize>) {
-        for (item, r) in self.items.iter().zip(&mut self.readings) {
-            r.clamp(item, self.spec.cap());
+        for i in 0..self.items.len() {
+            let cap = self.capacity(i);
+            self.readings[i].clamp(&self.items[i], cap);
         }
         self.child &= self.selected.is_some_and(|i| self.can_enter(i));
         let mut list = self.geometry();
