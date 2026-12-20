@@ -19,6 +19,7 @@
 //! ```
 
 pub mod bsp;
+pub mod frame;
 pub mod modal;
 
 pub use bsp::{
