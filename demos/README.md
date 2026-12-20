@@ -82,6 +82,7 @@ Press End to resume following. All work is simulated in memory.
 just catalog --item live_session
 just catalog --item deployment --theme light
 just catalog --layout demos/layouts/session.yaml
+just catalog --layout demos/layouts/session-scroll.yaml --ascii --theme light
 ```
 
 The offline tour alternates between a [session](live_session.gif) and a
@@ -91,7 +92,7 @@ The first submission starts a scripted build comparison. Later submissions
 add text to history. No models, tools or hosts are contacted.
 
 Watch startup line 6 as a second job finishes first. On a wide screen the
-tour briefly shows the YAML beside the narrower session. The draft cursor
+tour briefly shows the active bindings and policies beside a narrower session. The draft cursor
 stays before “release”. In the second scene, open Amsterdam and inspect
 the checkout failure while Virginia continues reporting health checks.
 
@@ -142,12 +143,45 @@ supplies the status bar, text wrapping, editor and results table. History
 and plan each use a separate [Accordion](#try-the-accordion). The example
 accepts a fixed set of bindings and policies. There is no command language.
 
-Regenerate the recordings with `just demo live_session` and
-`just demo deployment`. Run `cargo test -p newtui-catalog live::` to compare
-the layouts and exercise reflow, input and automatic folds. The bounded
-Explorer test filters to Amsterdam at 44×12, exercises ten navigation keys
-and refreshes after every action. Its 232 states and 2,320 transitions
-exhaust the fixture within limits of 1,024 states and depth 32.
+### Replay and verify
+
+The [short ASCII tour](live_session_scroll.gif) uses the same clock and
+events as the dark session. Its [layout](layouts/session-scroll.yaml)
+changes just the banner pin. Recreate the animations locally with
+`just demo live_session`, `just demo live_session_scroll` and
+`just demo deployment`. Each recording includes the real terminal surface.
+The session shows the last startup line immediately before readiness and a
+single summary immediately after it.
+
+At 4 ticks a second, pause with F5 around the following points.
+
+| Time | What to check |
+| --- | --- |
+| 6 s | The last line is visible and typing is disabled. One tick later the prompt is enabled. |
+| 8.75 s | Startup is open on line 6, “Preserving two local edits”. |
+| 11–14 s | The same submitted prompt previews, opens and folds. |
+| 16–20 s | The draft caret sits before “release”. The newer job finishes first and one plan step completes. |
+| 23–24 s | End follows the latest work and Esc returns to the draft. |
+
+During inspection, resize from 101×47 to 44×16 and back. Both modes keep
+the same startup line and the same caret. Scroll-away yields one more body
+row at 44×16. In the deployment, inspect Amsterdam while Virginia streams.
+Esc leaves the table before it leaves history.
+
+`cargo test -p newtui-catalog --lib live:: -- --nocapture` compares the
+rendered cells, runtime snapshots and routed actions across Rust, JSON and
+YAML. The long replay checks 25%, 40% and 60% limits separately. Each
+bounded Explorer run freezes the clock, refreshes the inputs after each
+key, and reaches `exhausted: true` with a 1,024-state limit.
+
+| Fixture | Size | Keys | Depth limit | States | Transitions |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Amsterdam, filtered | 44×12 | 10 | 32 | 636 | 6,360 |
+| Startup, sticky | 36×12 | 9 | 40 | 90 | 810 |
+| Startup, scroll-away | 36×12 | 9 | 40 | 84 | 756 |
+
+For a minimal Rust definition and the standalone controls, see
+[Assemble a screen](../docs/interface.md).
 
 ## Try the recursive Accordion
 
