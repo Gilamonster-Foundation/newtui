@@ -1,12 +1,14 @@
 //! Terminal face for the same measured rows used for keyboard navigation.
 use super::{
     definition::Pin,
+    keys::{Shortcut as S, Shortcuts},
     scene::{Focus, FrameSize, Part, Scene},
     story::{Entry, Kind, RESULTS, STEPS},
     text::{clip, locate, wrap},
     Demo, Theme,
 };
 use content_addressable::ContentAddressable;
+use newtui::Key;
 use ratatui::{
     layout::Rect,
     style::{Color, Stylize},
@@ -80,6 +82,7 @@ impl Paint {
 
 struct Canvas<'a, 'b> {
     f: &'a mut Frame<'b>,
+    keys: &'a Shortcuts,
     area: Rect,
     p: Paint,
 }
@@ -138,7 +141,12 @@ impl Demo {
             }
             area.width = 44;
         }
-        let mut c = Canvas { f, area, p };
+        let mut c = Canvas {
+            f,
+            area,
+            p,
+            keys: &self.keys,
+        };
         self.current.size = (c.width(), usize::from(area.height));
         self.current.measure();
         let size = self.current.frame();
@@ -174,7 +182,13 @@ impl Demo {
         c.plain(
             1,
             p.panel,
-            vec!["  F5 pause   F10 keys   F11 width".fg(p.body)],
+            vec![format!(
+                "  {} pause   {} keys   {} width",
+                self.keys.label(S::Pause),
+                self.keys.label(S::Help),
+                self.keys.label(S::Width)
+            )
+            .fg(p.body)],
         );
         c.plain(3, p.base, vec!["  Bindings and policies".fg(p.hot).bold()]);
         for (i, line) in s.def.outline().into_iter().enumerate() {
@@ -225,7 +239,13 @@ impl Demo {
         c.plain(
             21,
             p.panel,
-            vec!["  F6 banner   F7 spill   F8 preview".fg(p.body)],
+            vec![format!(
+                "  {} banner   {} spill   {} preview",
+                self.keys.label(S::Banner),
+                self.keys.label(S::Spill),
+                self.keys.label(S::Preview)
+            )
+            .fg(p.body)],
         );
     }
 
@@ -249,12 +269,25 @@ impl Demo {
             "Session"
         };
         let action = if self.paused { "play" } else { "pause" };
-        let keys = match c.width() {
-            0..=39 => " F10 keys ".to_owned(),
-            40..=56 => " F2 swap  F10 keys ".to_owned(),
-            57..=88 => format!(" F2 swap  F5 {action}  F10 keys "),
-            _ => format!(" F2 switch   F4 replay   F5 {action}   F10 keys   ^C quit "),
-        };
+        let switch = self.keys.label(S::Switch);
+        let play = self.keys.label(S::Pause);
+        let help = self.keys.label(S::Help);
+        let quit = self.keys.label(S::Quit);
+        let quit = if quit == "Ctrl+c" { "^C" } else { &quit };
+        let mut keys = format!(" {help} keys ");
+        for candidate in [
+            format!(" {switch} swap  {help} keys "),
+            format!(" {switch} swap  {play} {action}  {help} keys "),
+            format!(
+                " {switch} switch   {} replay   {play} {action}   {help} keys   {quit} quit ",
+                self.keys.label(S::Replay)
+            ),
+        ] {
+            let reserve = if c.width() >= 89 { 33 } else { 20 };
+            if candidate.width() + reserve <= c.width() {
+                keys = candidate;
+            }
+        }
         let title = if c.width() >= 89 {
             format!("  NewtUI   /   {label}   ")
         } else {
@@ -303,40 +336,53 @@ impl Demo {
     fn guide_view(&self, c: &mut Canvas<'_, '_>, top: usize) {
         let p = c.p;
         let def = &self.current.def;
+        let label = |a| self.keys.label(a);
+        let browse = |k| label(S::Browse(k));
+        let edit = |k| label(S::Edit(k));
+        let pair = |a, b| format!("{}/{}", browse(a), browse(b));
         let bindings = [
-            ("F2", "Switch session / deployment"),
-            ("F3", "Light / dark colors"),
-            ("F4", "Restart the tour"),
-            ("F5", "Pause / resume the clock"),
-            ("F6", "Sticky / scroll-away status"),
-            ("F7", "Spill size   25% / 40% / 60%"),
-            ("F8", "Preview / show all"),
-            ("F9", "ASCII / Unicode"),
-            ("F11", "Inspect layout / full width"),
-            ("Tab", "Next entry or region"),
-            ("Shift+Tab", "Previous or plan"),
-            ("Up / Down", "Scroll the selected entry"),
-            ("Enter", "Fold or submit in editor"),
-            ("i", "Enter a host table"),
-            ("Home / End", "First / latest activity"),
-            ("Esc", "Back one level"),
-            ("Ctrl+U", "Clear the input"),
-            ("F1", "Open widget catalog"),
-            ("Ctrl+C", "Quit"),
+            (label(S::Switch), "Switch session / deployment"),
+            (label(S::Theme), "Light / dark colors"),
+            (label(S::Replay), "Restart the tour"),
+            (label(S::Pause), "Pause / resume the clock"),
+            (label(S::Banner), "Sticky / scroll-away status"),
+            (label(S::Spill), "Spill size   25% / 40% / 60%"),
+            (label(S::Preview), "Preview / show all"),
+            (label(S::Ascii), "ASCII / Unicode"),
+            (label(S::Width), "Inspect layout / full width"),
+            (pair(Key::Tab, Key::BackTab), "Next / previous entry"),
+            (pair(Key::Up, Key::Down), "Scroll the selected entry"),
+            (browse(Key::Enter), "Fold or open an entry"),
+            (browse(Key::Char('i')), "Enter a host table"),
+            (pair(Key::Home, Key::End), "First / latest activity"),
+            (browse(Key::Esc), "Back one level"),
+            (edit(Key::Tab), "Inspect history from the editor"),
+            (edit(Key::BackTab), "Visit the plan"),
+            (edit(Key::Enter), "Submit input"),
+            (edit(Key::Ctrl('u')), "Clear the input"),
+            (label(S::Catalog), "Open widget catalog"),
+            (label(S::Quit), "Quit"),
         ];
+        let col = bindings
+            .iter()
+            .map(|(key, _)| key.width())
+            .max()
+            .unwrap_or_default()
+            .max(10)
+            + 2;
         c.plain(
             top,
             p.focus,
             vec![
                 "  Keyboard    ".fg(p.accent).bold(),
-                "Esc to return".fg(p.body),
+                format!("{} to return", browse(Key::Esc)).fg(p.body),
             ],
         );
         for (i, (key, action)) in bindings.iter().enumerate() {
             c.plain(
                 top + i + 1,
                 p.base,
-                vec![format!("  {key:<12}").fg(p.hot), (*action).fg(p.body)],
+                vec![format!("  {key:<col$}").fg(p.hot), (*action).fg(p.body)],
             );
         }
         let y = top + bindings.len() + 2;
@@ -465,7 +511,11 @@ impl Scene {
             c.plain(
                 y,
                 c.p.base,
-                vec!["  No matching hosts. Ctrl+U clears the filter.".fg(c.p.muted)],
+                vec![format!(
+                    "  No matching hosts. {} clears the filter.",
+                    c.keys.label(S::Edit(Key::Ctrl('u')))
+                )
+                .fg(c.p.muted)],
             );
             return;
         }
@@ -518,11 +568,13 @@ impl Scene {
                 }
             } else if e.kind == Kind::Table && part.open {
                 right = if self.history().focused_child().is_some() {
-                    "Esc  return"
+                    format!("{}  return", c.keys.label(S::Browse(Key::Esc)))
                 } else {
-                    "i  inspect checks"
-                }
-                .into();
+                    format!(
+                        "{}  inspect checks",
+                        c.keys.label(S::Browse(Key::Char('i')))
+                    )
+                };
             }
             let bullet = if focus { p.symbol("›", "*") } else { " " };
             c.line(

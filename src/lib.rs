@@ -43,6 +43,7 @@ pub mod diff;
 mod explore;
 pub mod interface;
 mod key;
+mod keymap;
 pub mod layout;
 mod property;
 mod view;
@@ -53,6 +54,7 @@ pub use explore::{
     Divergence, DivergenceReason, Explorer, PropertyCoverage, Report, Verdict, Violation,
 };
 pub use key::Key;
+pub use keymap::Keymap;
 pub use property::{properties, Named, Observation, Property, PropertyOutcome};
 pub use view::{Row, View};
 pub use widget::{

@@ -1,5 +1,5 @@
 use super::{Address, Control, Node, Runtime};
-use crate::Key;
+use crate::components::accordion::Command;
 
 impl Runtime {
     /// The instance that receives keyboard input, including when it owns a
@@ -74,7 +74,7 @@ impl Runtime {
     pub fn back(&mut self) -> bool {
         if let Some(list) = self.trail.last().and_then(|id| self.lists.get_mut(id)) {
             if list.focused_child().is_some() {
-                list.dispatch(Key::Esc);
+                list.command(Command::Back);
                 return true;
             }
         }

@@ -119,6 +119,33 @@ Editing or navigating takes over from the tour. Work keeps running unless
 paused. A completed plan folds above the editor. Select it with Shift+Tab
 and press `d` to dismiss it. F4 resets the demonstration.
 
+### Change the keys
+
+```sh
+just catalog --item live_session --bind next=j --bind previous=k --bind toggle=o --bind back=q --bind help=F12 --bind pause=Ctrl+p
+```
+
+Press F12 to see your shortcuts. Type `jkqo` into a draft. Press Tab
+to inspect history, use `k` and `j` to move, `o` to fold and `q` to return.
+The draft still contains those four letters. The same overrides apply to
+`--layout` and to both scenes, including after a replay.
+
+Each `--bind action=key` replaces all aliases. Use `next=j,Tab` for two
+keys or `theme=none` to disable one action. Swaps work in either order.
+Conflicting assignments in the same context fail before the terminal opens.
+Use letters, named keys such as `Space`, `Plus`, `Comma`, `PageUp` or
+`F1` through `F24` and modifiers such as `Ctrl+`, `Alt+` and `Shift+`.
+A terminal may send the same code for two shortcuts, such as Tab and Ctrl+I.
+
+| Scope | Actions |
+|---|---|
+| Both scenes | `catalog`, `quit`, `switch`, `theme`, `replay`, `pause`, `banner`, `spill`, `preview`, `ascii`, `help`, `width` |
+| History and plan | `next`, `previous`, `up`, `down`, `page-up`, `page-down`, `first`, `follow`, `toggle`, `open`, `close`, `inspect`, `dismiss`, `back` |
+| Prompt and filter | `history`, `plan`, `submit`, `newline`, `clear`, `left`, `right`, `start`, `end`, `backspace`, `delete` |
+
+See [Choose the controls](../docs/interface.md#choose-the-controls) to
+bind actions in a Rust application.
+
 ### Change a layout
 
 The catalog accepts [session YAML](layouts/session.yaml), [session JSON](layouts/session.json),

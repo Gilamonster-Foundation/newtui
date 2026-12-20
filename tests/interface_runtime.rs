@@ -343,3 +343,53 @@ fn expired_and_mixed_entries_expose_notices_offsets_and_visible_actions() {
         }
     }
 }
+
+#[test]
+fn remapping_an_accordion_never_rebinds_the_editor_or_leaks_into_a_child() {
+    use newtui::components::accordion::Command;
+    let mut ui = app(&inputs(false));
+    let mut keys = Command::bindings();
+    keys.replace(Command::Back, [Key::Char('q')]);
+    keys.replace(Command::Previous, [Key::Char('k')]);
+    keys.replace(Command::Toggle, [Key::Char('o')]);
+    keys.replace(Command::EnterChild, [Key::Char('v')]);
+
+    assert_eq!(
+        ui.dispatch_with(Key::Char('o'), &keys).effect,
+        Effect::Blocked
+    );
+    assert_eq!(ui.list_command(Command::Toggle).effect, Effect::Unhandled);
+    assert!(ui.enter("history"));
+    assert_eq!(ui.dispatch_with(Key::Esc, &keys).effect, Effect::Unhandled);
+    assert_eq!(
+        ui.dispatch_with(Key::Enter, &keys).effect,
+        Effect::Unhandled
+    );
+    ui.dispatch_with(Key::Char('k'), &keys);
+    assert!(matches!(
+        ui.dispatch_with(Key::Char('o'), &keys).effect,
+        Effect::List(Action::Expansion { open: true, .. })
+    ));
+    ui.dispatch_with(Key::Char('v'), &keys);
+    for key in [Key::Esc, Key::Char('k'), Key::Enter] {
+        let response = ui.dispatch_with(key, &keys);
+        assert_eq!(response.effect, Effect::Child(key));
+        assert_eq!(
+            response.target,
+            Some(Address::node("history").occurrence("a"))
+        );
+    }
+    assert_eq!(
+        ui.dispatch_with(Key::Char('q'), &keys).effect,
+        Effect::Returned
+    );
+    assert_eq!(ui.focused(), Some("history"));
+    assert_eq!(ui.list_command(Command::Back).effect, Effect::Returned);
+    assert_eq!(ui.focused(), Some("editor"));
+    ui.refresh(&inputs(true), area(20)).unwrap();
+    for key in [Key::Char('o'), Key::Char('k'), Key::Char('q')] {
+        assert_eq!(ui.dispatch_with(key, &keys).effect, Effect::Edit(key));
+    }
+    assert_eq!(ui.list_command(Command::Toggle).effect, Effect::Unhandled);
+    assert_eq!(ui.dispatch_with(Key::Enter, &keys).effect, Effect::Submit);
+}
