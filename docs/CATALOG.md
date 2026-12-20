@@ -189,7 +189,8 @@ bodies or `OnFinish::FoldAll` to close even manually opened bodies. The
 outer viewport tracks the last active occurrence in display order, falling
 back to the last item. New activity never takes keyboard focus. Moving to
 an older item pauses outer following. Scrolling away from a live tail pauses
-that body's following. End targets the latest item and resumes following
+that body's following and keeps the window open on completion. Replacing
+the retained source discards the old scroll position. End targets the latest item and resumes following
 without overriding a manual close.
 
 Tab and Shift-Tab move between headers. Up, Down and page keys scroll the
@@ -211,6 +212,38 @@ reorders, live transitions, manual choices and zero-height viewports.
 
 Run `just catalog --item accordion --width 72 --animate` and press Enter to
 explore. The [standalone demo](../demos/README.md#try-the-accordion) also supports mouse clicks.
+
+### Mix authored text with activity
+
+Use the height the frame assigned to the body. The percentage includes
+the summary. A 20-row body at 40% allows seven detail rows per activity.
+The outer list scrolls when several windows fill it.
+
+```rust
+use newtui::components::accordion::{Accordion, AccordionSpec, Item, Presentation};
+use newtui::interface::Policy;
+let policy = Policy::default();
+let mut list = Accordion::new(AccordionSpec::new(20, policy.detail_rows(20)), []).unwrap();
+list.refresh_entries([
+    (Item::new("question", "User", "").detail("message", 8),
+     Presentation::Authored { preview_rows: policy.preview_rows }),
+    (Item::new("run", "Tests", "").detail("out", 24).active(true),
+     Presentation::Activity),
+]).unwrap();
+assert_eq!(list.window("run"), Some(17..24));
+let preview = list.entry_window("question").unwrap();
+assert_eq!(preview.rows, 0..3);
+let hint = preview.disclosure(20, 19, |_| 4).unwrap();
+assert_eq!((hint.text_cells, hint.unread_rows), (16, 6));
+```
+
+The last preview row shares space with the disclosure. Measure your handle
+in cells and clip the prefix at a grapheme boundary. The host retains the
+whole original text. Zero preview rows requests the full scrollable entry.
+For wide text use the row ranges with the host's own renderer. The built-in
+widget output uses the single-column alphabet. After rewrapping, refresh
+the counts and call `restore_row` with the occurrence, source and new row
+of the retained position. Live tails keep following.
 
 ### Recursive Accordion
 
