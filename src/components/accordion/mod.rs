@@ -1,5 +1,6 @@
 //! Independently folding live summaries. Hosts retain, wrap and draw the
 //! detail rows. Only stable occurrence IDs carry reader choices through refresh.
+mod command;
 mod input;
 mod render;
 mod spec;
@@ -7,6 +8,7 @@ mod window;
 pub use window::{Disclosure, EntryWindow, Presentation};
 
 use super::fold_list::{FoldLimits, FoldList, FoldRow, FoldState};
+pub use command::Command;
 pub use input::Action;
 pub use spec::{AccordionSpec, Detail, DuplicateId, Item, OnFinish, Reading};
 use std::{
