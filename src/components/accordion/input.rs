@@ -52,8 +52,7 @@ impl Accordion {
     }
 
     fn expand(&mut self, i: usize, open: bool) -> Action {
-        let p = self.presentations[i];
-        if p.inline(&self.items[i]) && !p.disclosure_needed(self.items[i].rows()) {
+        if self.items[i].detail.is_some() && !self.toggleable(i) {
             return Action::Ignored;
         }
         self.following = false;
