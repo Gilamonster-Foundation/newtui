@@ -56,7 +56,12 @@ fn both_documents_replay_the_rust_definition() {
         ] {
             let frames = variants.each_mut().map(|d| {
                 d.advance(ticks);
-                screen(d, w, h)
+                let frame = screen(d, w, h);
+                (
+                    frame,
+                    d.current.ui.snapshot(),
+                    std::mem::take(&mut d.current.trace),
+                )
             });
             assert_eq!(frames[0], frames[1]);
             assert_eq!(frames[1], frames[2]);
@@ -99,13 +104,13 @@ fn actions_finish_in_reverse_and_keep_the_sixth_line_and_cursor() {
         "{large}"
     );
     assert_eq!(draft, d.current.editor);
-    assert_eq!(d.current.history.selected_id(), Some("startup"));
-    assert!(!d.current.history.reading("config").unwrap().expanded);
-    assert!(d.current.history.reading("tests").unwrap().expanded);
+    assert_eq!(d.current.history().selected_id(), Some("startup"));
+    assert!(!d.current.history().reading("config").unwrap().expanded);
+    assert!(d.current.history().reading("tests").unwrap().expanded);
     press(&mut d, KeyCode::End);
     press(&mut d, KeyCode::Esc);
-    assert!(d.current.history.following());
-    assert_eq!(d.current.focus, Focus::Input);
+    assert!(d.current.history().following());
+    assert_eq!(d.current.focus(), Focus::Input);
     assert_eq!(draft, d.current.editor);
 }
 
@@ -241,8 +246,8 @@ fn manual_changes_survive_the_other_scene_table_and_a_full_cycle() {
     ] {
         press(&mut d, k);
     }
-    assert_eq!(d.current.history.focused_child(), Some("ams"));
-    assert_eq!(d.current.result, 3);
+    assert_eq!(d.current.history().focused_child(), Some("ams"));
+    assert_eq!(d.current.result(), 3);
     let table = screen(&mut d, 80, 24);
     assert!(
         table.contains("503 timeout") && table.contains("Esc  return"),
@@ -344,3 +349,5 @@ fn invalid_docs_fail_closed() {
         assert!(Definition::parse(&bad, true).is_err(), "{bad}");
     }
 }
+
+mod replay;
