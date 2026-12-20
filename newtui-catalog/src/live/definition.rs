@@ -37,6 +37,10 @@ impl Definition {
         self.0.definition().root.child(slot)
     }
 
+    pub(super) fn id(&self, slot: Slot) -> &str {
+        &self.child(slot).expect("validated session slot").id
+    }
+
     pub(super) fn hosts(&self) -> bool {
         self.child(Slot::Body).and_then(|n| n.control.source()) == Some("hosts")
     }
