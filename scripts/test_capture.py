@@ -13,8 +13,7 @@ import subprocess
 import tempfile
 import unittest
 
-
-FAKE_TOOL = r'''#!/usr/bin/env python3
+FAKE_TOOL = r"""#!/usr/bin/env python3
 import json
 import os
 from pathlib import Path
@@ -26,7 +25,10 @@ root = Path(os.environ["CAPTURE_TEST_ROOT"])
 with (root / "calls.jsonl").open("a") as log:
     log.write(json.dumps([tool, args]) + "\n")
 if tool == "cargo":
-    target = "newtui-catalog" if "newtui-catalog" in args else "demo"
+    if "--example" in args:
+        target = args[args.index("--example") + 1]
+    else:
+        target = "newtui-catalog" if "newtui-catalog" in args else "demo"
     message = {"reason": "compiler-artifact", "target": {"name": target},
                "executable": str(root / "build with spaces" / ("actual-" + target))}
     print(json.dumps(message))
@@ -43,6 +45,8 @@ elif tool == "selected-vhs":
         name = Path(args[0]).stem
         if name in ("recursive_accordion", "live_session", "live_session_scroll", "deployment", "editor"):
             assert os.environ["NEWTUI_CATALOG_BIN"] == str(root / "build with spaces" / "actual-newtui-catalog")
+        if name == "dialog":
+            assert os.environ["NEWTUI_DIALOG_BIN"] == str(root / "build with spaces" / "actual-dialog")
         if name != os.environ.get("MISSING_TAPE"):
             Path(f"demos/{name}.gif").write_text(f"fresh gif {name}")
 elif tool == "ffprobe":
@@ -62,7 +66,7 @@ elif tool == "git":
         print("verified-source-revision")
 else:
     raise AssertionError(f"unselected tool {tool}")
-'''
+"""
 
 
 class CaptureTests(unittest.TestCase):
@@ -73,9 +77,13 @@ class CaptureTests(unittest.TestCase):
         shutil.copytree(Path(__file__).parent, self.root / "scripts")
         (self.root / "demos").mkdir()
         for name in ("a", "b"):
-            (self.root / "demos" / f"{name}.tape").write_text(f"Output demos/{name}.gif\n")
+            (self.root / "demos" / f"{name}.tape").write_text(
+                f"Output demos/{name}.gif\n"
+            )
             for extension in ("gif", "png"):
-                (self.root / "demos" / f"{name}.{extension}").write_text("prior capture")
+                (self.root / "demos" / f"{name}.{extension}").write_text(
+                    "prior capture"
+                )
         self.bin = self.root / "fake tools"
         self.bin.mkdir()
         for name in ("cargo", "selected-vhs", "ffmpeg", "ffprobe", "git"):
@@ -84,32 +92,49 @@ class CaptureTests(unittest.TestCase):
             executable.chmod(0o755)
 
     def capture(self, *arguments, **overrides):
-        env = dict(os.environ, PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-                   CAPTURE_TEST_ROOT=str(self.root), NO_COLOR="1", TERM="dumb",
-                   VHS_BIN=str(self.bin / "selected-vhs"),
-                   CARGO_TARGET_DIR=str(self.root / "build with spaces"))
+        env = dict(
+            os.environ,
+            PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+            CAPTURE_TEST_ROOT=str(self.root),
+            NO_COLOR="1",
+            TERM="dumb",
+            VHS_BIN=str(self.bin / "selected-vhs"),
+            CARGO_TARGET_DIR=str(self.root / "build with spaces"),
+        )
         env.update(overrides)
         return subprocess.run(
             ["bash", str(self.root / "scripts/capture-demos.sh"), *arguments],
-            cwd=self.temporary.name, env=env, capture_output=True, text=True,
+            cwd=self.temporary.name,
+            env=env,
+            capture_output=True,
+            text=True,
             check=False,
         )
 
     def assert_prior_captures(self):
         for name in ("a", "b"):
             for extension in ("gif", "png"):
-                self.assertEqual((self.root / "demos" / f"{name}.{extension}").read_text(),
-                                 "prior capture")
+                self.assertEqual(
+                    (self.root / "demos" / f"{name}.{extension}").read_text(),
+                    "prior capture",
+                )
         self.assertFalse((self.root / "demos/captures").exists())
 
     def test_all_demos_use_cargo_executable_and_publish_only_after_validation(self):
         result = self.capture()
         self.assertEqual(result.returncode, 0, result.stderr)
-        calls = [json.loads(line) for line in (self.root / "calls.jsonl").read_text().splitlines()]
+        calls = [
+            json.loads(line)
+            for line in (self.root / "calls.jsonl").read_text().splitlines()
+        ]
         self.assertEqual(sum(tool == "cargo" for tool, _ in calls), 1)
         for name in ("a", "b"):
-            self.assertEqual((self.root / "demos" / f"{name}.gif").read_text(), f"fresh gif {name}")
-            self.assertEqual((self.root / "demos" / f"{name}.png").read_text(), f"fresh apng {name}")
+            self.assertEqual(
+                (self.root / "demos" / f"{name}.gif").read_text(), f"fresh gif {name}"
+            )
+            self.assertEqual(
+                (self.root / "demos" / f"{name}.png").read_text(), f"fresh apng {name}"
+            )
             note = (self.root / "demos/captures" / f"{name}.md").read_text()
             self.assertIn("verified-source-revision", note)
             self.assertIn(f"Output demos/{name}.gif", note)
@@ -122,12 +147,28 @@ class CaptureTests(unittest.TestCase):
         self.assertFalse((self.root / "demos/captures/b.md").exists())
 
     def test_full_screen_examples_record_the_catalog_executable(self):
-        for name in ("recursive_accordion", "live_session", "live_session_scroll", "deployment", "editor"):
+        for name in (
+            "recursive_accordion",
+            "live_session",
+            "live_session_scroll",
+            "deployment",
+            "editor",
+        ):
             with self.subTest(name=name):
-                (self.root / "demos" / f"{name}.tape").write_text(f"Output demos/{name}.gif\n")
+                (self.root / "demos" / f"{name}.tape").write_text(
+                    f"Output demos/{name}.gif\n"
+                )
                 result = self.capture(name)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertTrue((self.root / "demos" / f"{name}.png").is_file())
+
+    def test_dialog_records_the_standalone_example(self) -> None:
+        """The Review change tape needs its own Cargo target, even in a path with spaces."""
+        (self.root / "demos/dialog.tape").write_text("Output demos/dialog.gif\n")
+        result = self.capture("dialog")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "demos/dialog.png").is_file())
+        self.assertTrue((self.root / "demos/captures/dialog.md").is_file())
 
     def test_missing_fresh_output_cannot_be_hidden_by_an_old_recording(self):
         result = self.capture(MISSING_TAPE="b")
