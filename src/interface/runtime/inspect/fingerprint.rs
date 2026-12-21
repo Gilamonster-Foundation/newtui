@@ -13,6 +13,10 @@ fn node_id(n: &Node) -> Fingerprint {
         .and(n.label.as_deref().unwrap_or_default())
         .and(n.visible.is_some())
         .and(n.visible.as_deref().unwrap_or_default());
+    let f = match &n.dialog {
+        Some(spec) => spec.fingerprint(f.and(true)),
+        None => f.and(false),
+    };
     match &n.control {
         Control::Frame(_) => f.and("frame"),
         Control::Status { source, pin } => f.and("status").and(source).and(*pin as u8),
