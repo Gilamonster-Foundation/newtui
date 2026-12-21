@@ -205,6 +205,12 @@ pub struct Node {
         serde(skip_serializing_if = "Option::is_none")
     )]
     pub visible: Option<String>,
+    /// Optional dialog definition. It takes no frame slot until the host opens it.
+    #[cfg_attr(
+        feature = "layout-documents",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
+    pub dialog: Option<Box<super::dialog::Spec>>,
     /// The component and its local policies.
     #[cfg_attr(feature = "layout-documents", serde(flatten))]
     pub control: Control,
@@ -219,6 +225,7 @@ impl Node {
             slot: None,
             label: None,
             visible: None,
+            dialog: None,
             role: Role::Normal,
             control,
         }
@@ -289,6 +296,13 @@ impl Node {
                 source: source.into(),
             },
         )
+    }
+
+    /// Attach a declarative dialog to this node or its occurrences.
+    #[must_use]
+    pub fn with_dialog(mut self, spec: super::dialog::Spec) -> Self {
+        self.dialog = Some(Box::new(spec));
+        self
     }
 
     /// Place a child in a frame.
