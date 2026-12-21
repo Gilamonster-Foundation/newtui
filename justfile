@@ -97,6 +97,11 @@ catalog *args:
 editor:
     cargo run --locked -p newtui-catalog -- --item editor --editor vi --bind fields=F12
 
+# Review a change over the screen or in an accordion. No files are written.
+[positional-arguments]
+dialog *args:
+    cargo run --locked -p newtui-catalog --example dialog -- "$@"
+
 # Record reproducible screenshots and behavior from the real terminal host.
 catalog-capture:
     scripts/capture-catalog.sh

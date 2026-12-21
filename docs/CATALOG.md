@@ -1,13 +1,43 @@
 # Component, widget, and layout catalogue
 
-This is the inventory of what the crate ships. Each entry names the host data
-it needs, its input domain, its degenerate edge, and the observable properties
-that a reimplementation must satisfy.
+Find a [visual example](WIDGETS.md) or use the Rust examples below.
+The [testing model](testing-model.md) explains how the library checks
+controls, display widgets and layouts.
 
-The [widget catalog](WIDGETS.md) is the front door — available library pieces,
-included sources, and planned work. This catalogue goes deeper: the acceptance
-properties and runnable examples for each shipped piece. How the families
-are tested is the [testing model](testing-model.md).
+## Declarative interfaces
+
+Use `newtui::interface` to name controls and the data each one expects.
+A [frame](#frame--vertical-frame) assigns space to the header, body,
+area above the input and footer. A bound tree routes keys and pointer
+events to the focused or clicked control. The host supplies data, paints
+the resulting rectangles and decides what to do with each intent.
+
+| Start with | Run from the checkout | Inspect |
+| --- | --- | --- |
+| Session with scrolling history and a prompt | `just catalog --layout demos/layouts/session.yaml` | [YAML](../demos/layouts/session.yaml) · [JSON](../demos/layouts/session.json) |
+| Deployment checks and a filter | `just catalog --layout demos/layouts/deployment.json` | [JSON](../demos/layouts/deployment.json) · [YAML](../demos/layouts/deployment.yaml) |
+| Editable fields in a live session | `just editor` | [Editor controls](#embedded-editors) |
+| A typed review prompt | `just dialog` | [Dialog YAML](../demos/layouts/dialog.yaml) · [Scrolling and dragging](#dialogs-and-scrollbars) |
+
+Typed Rust definitions need no features. With `layout-documents`, the
+host can supply JSON or YAML text to `documents::read`. The same binding
+checks apply. For example, a misspelled source leaves the active screen
+usable when the host tries to replace it.
+
+```rust
+use newtui::interface::{Bindings, Definition, Node, Source};
+
+let sources = Bindings::from([("draft", Source::Editor)]);
+let prompt = |source| Definition::new(Node::input("prompt", source, 3));
+let mut active = prompt("draft").bind(&sources).unwrap();
+
+assert!(active.replace(prompt("draf"), &sources).is_err());
+assert_eq!(active.node("prompt").unwrap().control.source(), Some("draft"));
+```
+
+See the [binding and runtime guide](interface.md), [key maps](interface.md#choose-the-controls)
+and [document formats](interface.md#optional-json-and-yaml-layouts).
+The [runbook reader](../demos/runbooks/README.md) belongs to the example host.
 
 ## Embedded editors
 
@@ -25,10 +55,13 @@ See the [embedding guide](interface.md#embed-one-editor-per-field),
 
 ## Dialogs and scrollbars
 
+[Walkthrough](../demos/README.md#try-the-review-dialog) · [Tape](../demos/dialog.tape) ·
+[GIF](../demos/dialog.gif) · [Animated PNG](../demos/dialog.png)
+
 Attach a `dialog` to a node in a [layout document](../demos/layouts/dialog.yaml)
 or call `Node::with_dialog`. The [Newt Agent example](../newtui-catalog/examples/dialog/main.rs)
-shows the same prompt as a screen overlay and inside an accordion. Run
-`cargo run --locked -p newtui-catalog --example dialog`. Drag the title to
+shows the same prompt as a screen overlay and inside an accordion.
+Run `just dialog` and press F2 to switch between them. Drag the title to
 move the prompt, the corner to resize, or the thumb to scroll. Click the
 track to seek or an arrow to move one row or column. Drag the bottom
 thumb to read long lines, or pan with Ctrl+H and Ctrl+L. F4 toggles

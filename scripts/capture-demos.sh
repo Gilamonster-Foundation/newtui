@@ -26,6 +26,9 @@ for tape in "${tapes[@]}"; do
   if [[ "$tape" == demos/doc_tabs.tape ]]; then
     capture_build doc_tabs -p newtui-markdown --example doc_tabs
     export NEWTUI_DOC_TABS_BIN="$capture_bin"
+  elif [[ "$tape" == demos/dialog.tape ]]; then
+    capture_build dialog -p newtui-catalog --example dialog
+    export NEWTUI_DIALOG_BIN="$capture_bin"
   elif [[ "$tape" =~ ^demos/(recursive_accordion|live_session|live_session_scroll|deployment|editor)\.tape$ && "$catalog_built" == 0 ]]; then
     capture_build newtui-catalog -p newtui-catalog
     export NEWTUI_CATALOG_BIN="$capture_bin"

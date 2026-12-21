@@ -9,23 +9,27 @@ default-members = ["."]
 
 [package]
 name = "newtui"
-version = "0.1.1"
-# FROZEN policy for the 0.1.x line, and the reason is the same one
-# precedence-ladder states: a floor that is only true because of OUR committed
-# lock is a vacuous claim, since a downstream consumer resolves fresh. Nothing
-# in the core needs anything recent; the floor is set by the optional feature
-# graph, and a dedicated CI job pins the toolchain so a new dependency cannot
-# raise it silently.
+version = "0.2.0"
+# The 0.2 line keeps the Rust 1.88 floor. CI builds all features with
+# that compiler. Downstream applications can resolve a fresh lockfile.
 edition = "2021"
 rust-version = "1.88"
 license = "Apache-2.0"
-description = "TUI components you can drive in isolation: each one a state machine over keys, with an exhaustive acceptance harness that says what it must do."
+description = "Build terminal interfaces from declarative layouts, reusable controls and charts. Test component behavior without opening a terminal."
 repository = "https://github.com/Gilamonster-Foundation/newtui"
 keywords = ["tui", "terminal", "testing", "state-machine", "components"]
 categories = ["command-line-interface", "development-tools::testing"]
 # Demo media stays in the repo, not the crate: crates.io rejects uploads over
 # 10 MiB, and 0.1.0 first failed to publish on exactly that.
-exclude = ["demos/", "docs/logos/", "docs/widgets/generated/", "*.gif", "*.png", "*.apng"]
+# Keep the small layout documents used by examples and integration tests.
+exclude = [
+    "/demos/*", "!/demos/layouts/", "docs/logos/", "docs/widgets/generated/",
+    "*.gif", "*.png", "*.apng",
+]
+
+# Show the layout loaders, editor and renderer in the published API docs.
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 # The core — `Component`, `Flow`, `View`, the alphabet, the fingerprint, and

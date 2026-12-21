@@ -10,8 +10,8 @@ TUIs. Each piece has two kinds of user: an operator at a terminal, and an agent
 that drives the piece or reads its state. "Agent-friendly" means the second user
 gets the same facts as the first without parsing a drawn screen.
 
-The suite ships as Rust crates with PyO3 bindings, published to crates.io and
-PyPI.
+The [Rust core](https://crates.io/crates/newtui) ships on crates.io.
+The [PyO3 bindings](../examples/python/README.md) build from source.
 
 ## What already fits
 
@@ -38,9 +38,8 @@ PyPI.
 3. **No structured face.** Nothing emits a versioned, machine-readable form of a
    view or a set of available actions. The core cannot add one directly, because
    its runtime dependency closure must stay empty.
-4. **Nothing is published.** The core is `0.1.0` and unpublished, `newtui-py` sets
-   `publish = false`, and consumers use an immutable git revision. CI builds the
-   Python face for coverage only.
+4. **Python distribution.** CI builds the bindings for coverage. Publishing
+   Python wheels is a separate step from releasing the Rust core.
 
 ## Principles
 
@@ -74,12 +73,9 @@ PyPI.
 - **PyPI.** Build wheels from `newtui-py` with maturin. Open choice: one `abi3`
   wheel per platform, or one wheel per Python version. `requires-python` is
   `>=3.9` today. Platforms to cover are macOS arm64, Linux and Windows.
-- **Names.** On 2026-09-30, `newtui` returned 404 on crates.io and on PyPI, and
-  `newtui-py` and `newtui-core` returned 404 on PyPI. Reserve the names when the
-  first release is cut.
-- **Order.** The plan says to use registry releases when available and a pinned
-  git revision until then. Publishing is a release-gate change and is separate
-  from this document. MSRV stays pinned at 1.88.
+- **Names.** Confirm the Python distribution name before publishing wheels.
+- **Order.** Use the published Rust core and test each wheel against its
+  supported Python and platform versions.
 
 ## Open questions
 
@@ -107,8 +103,8 @@ Ordered, and none implemented here.
 3. **Agent face member.** Add the structured output once questions 1 and 3 are
    settled.
 4. **Corpus coverage.** Extend the corpus to every piece that gains intents.
-5. **Publish.** Reserve names, add the wheel build matrix, and cut the first
-   release through the release gate.
+5. **Publish Python wheels.** Reserve the distribution name, add the wheel
+   build matrix and verify the first PyPI release.
 
 ## Not in this change
 

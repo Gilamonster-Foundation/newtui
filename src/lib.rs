@@ -1,13 +1,18 @@
-//! **Terminal UI components you can drive in isolation.**
+//! **Declarative terminal interfaces and testable Rust components.**
 //!
-//! Three families:
+//! Start with [`interface::Definition`] and [`interface::Node`] to arrange
+//! activity, status and input. [`interface::Bindings`] checks each source
+//! against the host's data. [`interface::runtime::Runtime`] routes focus
+//! and input. Open an [`interface::dialog::Dialog`] to collect a typed
+//! answer over the screen or inside an existing control.
 //!
-//! - **Components** are interactive — a state machine over keys. A settings
-//!   panel, a chooser, a form, a pager.
-//! - **Widgets** are display — a pure function from data to styled text. A
-//!   sparkline, a butterfly meter, a heat bar, a gauge.
-//! - **Layouts** derive pane rectangles and dividers from host-owned IDs and
-//!   proportions; they do not own pane content or navigation.
+//! The default core has no runtime dependencies. Enable `layout-documents`
+//! for JSON and YAML, `editor` for Emacs, Nano and Vi fields, and `ratatui`
+//! for the rendering adapter.
+//!
+//! - [`components`] manage interactive state such as a search or selection.
+//! - Display widgets like [`sparkline`] and [`gauge`] map data to styled cells.
+//! - [`layout`] computes rectangles for frames, panes and modal windows.
 //!
 //! # The problem this exists for
 //!
