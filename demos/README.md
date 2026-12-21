@@ -30,7 +30,7 @@ demo leaves the other demos and their input records untouched.
 
 ## Live catalog
 
-`just catalog` opens all shipped pieces in one host. `just catalog-capture`
+`just catalog` opens the interactive gallery. `just catalog-capture`
 builds that host and records the checked-in `catalog/*.tape` sequences. The
 capture script honors `CARGO_TARGET_DIR`; VHS receives Cargo's actual executable
 path. The recording commands need `vhs`, `ttyd`, `ffmpeg`, `ffprobe` and a Chromium-compatible browser (VHS
@@ -51,6 +51,41 @@ cancel, overflow and empty input.
 The tapes pin the fixture, palette, font, pixel viewport and key sequence, and
 disable cursor blinking. Inspect every generated frame before replacing a
 documentation image; an empty border is not evidence that a widget rendered.
+
+## Try the review dialog
+
+Run the [review example](../newtui-catalog/examples/dialog/main.rs) from
+the checkout. It uses a local draft and a simulated runbook change.
+
+```sh
+just dialog
+just dialog --scrollbar '^v<>|#' --bind pan-left=a --bind pan-right=d
+```
+
+Without `just`, use `cargo run --locked -p newtui-catalog --example dialog`.
+
+1. Start near 100 columns wide. Drag the gold thumb below the preview to
+   the right to read the end of line 09. The bottom bar disappears when
+   the text fits or F4 enables wrapping.
+2. Drag the right thumb down to the recovery steps. Each arrow moves one
+   row or column. Click the track to jump. Ctrl+H and Ctrl+L pan without a
+   mouse. F7 changes the theme in place.
+3. Move the title bar, resize from the lower right corner and press F8
+   to recenter. F2 switches between the screen and the accordion. F3
+   toggles modality. In non-modal mode, click the draft and use F6 to
+   return to the prompt.
+4. Choose **Apply** or press Esc. The host displays `Completed(Apply)` or
+   `Closed(Dismissed)` and leaves the file unchanged. F5 opens a new
+   review. Ctrl+C quits.
+
+The [dialog YAML](layouts/dialog.yaml) declares the responses, placement,
+text flow and size limits. The [host supplies the symbols and key map](../newtui-catalog/examples/dialog/controls.rs).
+Use `--scrollbar '.@'` for a track and thumb without arrow buttons.
+
+[GIF](dialog.gif) · [Animated PNG](dialog.png) · [Tape](dialog.tape) ·
+[Recording inputs](captures/dialog.md) · [Builder guide](../docs/interface.md#open-a-dialog)
+
+Regenerate this recording with `just demo dialog`.
 
 ## Try the Accordion
 
