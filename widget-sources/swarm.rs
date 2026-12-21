@@ -4,10 +4,10 @@
 //! Swarm tab — 3x2 grid layout:
 //! ```text
 //! ┌─ Machines ────┐┌─ Repo Status ┐┌─ Budget ─────┐
-//! │ gnuc CPU/MEM  ││ repo: gilabot││ Daily: $X    │
-//! │ nuc  CPU/MEM  ││ Commits ░░█░ ││ Weekly: $X   │
+//! │ node CPU/MEM  ││ repo: gilabot││ Daily: $X    │
+//! │ web  CPU/MEM  ││ Commits ░░█░ ││ Weekly: $X   │
 //! │ NET butterfly ││ Python  ██░░ ││ Monthly: $X  │
-//! ├─ gnuc PROC ──┐├─ nuc POD ───┤├─ nuc2 POD ───┤
+//! ├─ node PROC ──┐├─ web POD ───┤├─ jobs POD ───┤
 //! │ PID USER ... ││ NS POD ... ││ NS POD ...   │
 //! └──────────────┘└─────────────┘└──────────────┘
 //! ```
