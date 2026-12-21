@@ -1,31 +1,82 @@
 # Widget catalog
 
-Shawn's custom TUI widgets, developed in his terminal harnesses and being
-collected into a reusable Rust library.
+Choose a screen or a control, run it with local data, then open the
+[API examples](CATALOG.md) to see what your application supplies.
+From the repository root, `just catalog` opens the interactive gallery.
+Press `/` to search, Enter to try a control and F1 to return.
 
-**Available in newtui:** the settings panel; sparkline, butterfly, butterfly history,
-heat meter, gauge, bar, core grid, plan checklist and diff display; linked pane navigation;
-[searchable pickers](CATALOG.md#picker--search-and-preview-a-single-choice),
-[live summaries](CATALOG.md#accordion--live-summaries),
-[document tabs](CATALOG.md#doc_tabs--document-tabs),
-[embedded editors](CATALOG.md#embedded-editors),
-[compound forms](CATALOG.md#compound_picker--confirm-a-selection-across-fields),
-[inline dials](CATALOG.md#dialer--step-through-ordered-choices), folding output frames,
-ratio BSP panel geometry; the modal height policy; the optional
-ratatui adapter; Python bindings; and the
-[component API](../src/component.rs), [view data](../src/view.rs) and
-[state explorer](../src/explore.rs).
-**Additional widget sources** are included in this repository for the remaining extractions.
-**Planned widgets** describe additions that have not landed in this library.
+| I want to… | Start here | Run it |
+| --- | --- | --- |
+| Keep input visible while jobs finish | [Session and deployment layouts](#declarative-screens) | `just catalog --item live_session` |
+| Ask for a decision without losing the current view | [Dialogs and scrollbars](#dialogs-and-scrollbars) | `just dialog` |
+| Edit several fields independently | [Embedded editors](#embedded-editors) | `just editor` |
+| Search, step through options or confirm a form | [Pickers and dials](#pickers-and-dials) | `just catalog --item compound_picker` |
+| Revisit long output while other work runs | [Accordion](#accordion) · [Folding output](#folding-output) | `just catalog --item accordion` |
+| Read files and compare changes | [Document tabs](#document-tabs) · [Diff](#edited-files) · [Linked panes](#linked-pane-navigation) | `just catalog --item diff` |
+| Arrange a workspace | [Panel geometry](#panel-geometry) | `just catalog --item bsp` |
+| Track progress or changing values | [Plans](#plans) · [Graphs and meters](#featured-heat-graphs-and-meters) | `just catalog --item core_grid --animate` |
 
-This is the front door — what is available, included as source, or planned. For the
-deep inventory of what the crate actually ships today, with per-component
-acceptance properties and runnable examples, see the [component, widget, and layout
-catalogue](CATALOG.md); for how components and widgets are both tested, the
-[testing model](testing-model.md).
+The [Rust crate](https://crates.io/crates/newtui) provides reusable controls,
+layout and state. The catalog supplies example data, a renderer and terminal
+input. [Additional sources](#more-widgets) and [planned widgets](#planned-workspace-widgets)
+are listed separately.
+
+## Declarative screens
+
+The [session layout](../demos/layouts/session.yaml) gives history the body
+of a frame and keeps a plan above the prompt. Type into the prompt while
+two operations finish in a different order. Tab into history and scroll
+back. The draft stays where you left it.
+
+[![Reading earlier output while another operation finishes and a prompt stays visible](../demos/live_session.gif)](../demos/README.md#try-the-live-session-and-deployment-console)
+
+| Try | What changes |
+| --- | --- |
+| `just catalog --layout demos/layouts/session-scroll.yaml` | The banner scrolls with history. Compare the [pinned layout](../demos/layouts/session.yaml). |
+| `just catalog --layout demos/layouts/deployment.json` | Inspect a failing check while the other regions keep updating. [Watch the deployment](../demos/deployment.gif). |
+| `just catalog --item live_session --bind next=j --bind previous=k` | Use `j` and `k` in history. The same letters still type into the prompt. |
+| `just catalog --runbook demos/runbooks/session.md` | Read the [runbook](../demos/runbooks/session.md) and run its marked layout in the catalog. |
+
+Build a screen with [`newtui::interface::Definition`](interface.md) and
+`Bindings` in the default crate. Enable `layout-documents` to read YAML
+or JSON. The host supplies the text, values, key maps and drawing code.
+[Change a layout](../demos/README.md#change-a-layout) · [Remap actions](../demos/README.md#change-the-keys)
+
+## Dialogs and scrollbars
+
+Run `just dialog`. The [review layout](../demos/layouts/dialog.yaml)
+pairs a Markdown question with a literal file preview. Drag the bottom
+thumb to read the end of line 09. Press F2 to move the same prompt from
+the screen into the accordion. Choose **Apply** to see `Completed(Apply)`
+or press Esc to see `Closed(Dismissed)`. The example writes no files.
+
+[![Dragging both scrollbars and moving the review dialog before choosing Apply](../demos/dialog.gif)](../demos/README.md#try-the-review-dialog)
+
+Use [`newtui::interface::dialog::Dialog`](interface.md#open-a-dialog)
+with a [typed or document-based layout](CATALOG.md#declarative-interfaces).
+Set `draggable: true` for the title and `resizable: true` for the corner.
+Enable either axis with [`Scrollbars`](CATALOG.md#dialogs-and-scrollbars).
+The same cells drive painting and pointer input. F7 switches between
+arrow buttons and an uninterrupted track. Both APIs work in the default
+crate. [Try custom glyphs and keys](../demos/README.md#try-the-review-dialog).
+
+## Pickers and dials
+
+These controls live in `newtui::components` and need no optional features.
+In the gallery press Enter to interact with a selection.
+
+| Control | Choose it when | Run it |
+| --- | --- | --- |
+| [`picker::Picker`](CATALOG.md#picker--search-and-preview-a-single-choice) | A list needs search, groups or a live preview. [Watch](../demos/picker.gif) | `just catalog --item picker` |
+| [`dialer::Dialer`](CATALOG.md#dialer--step-through-ordered-choices) | A short ordered set fits on one line. [Watch](../demos/dialer.gif) | `just catalog --item dialer` |
+| [`compound_picker::CompoundPicker`](CATALOG.md#compound_picker--confirm-a-selection-across-fields) | A change in one field affects the next choice and the form needs a single confirmation. | `just catalog --item compound_picker` |
+| [`settings_panel`](CATALOG.md#settings_panel) | Users need to adjust settings and apply or cancel them together. [Watch](../demos/settings.gif) | `just catalog --item settings_panel` |
+
+[![Changing dependent deployment fields and confirming a compound choice](../demos/compound_picker.gif)](../demos/README.md#try-the-compoundpicker)
 
 ## Embedded editors
 
+Enable `editor` for [`newtui::editor::Editor`](CATALOG.md#embedded-editors).
 Run `just editor`. The deployment draft puts an Emacs environment field,
 a Nano rollout label and a multiline Vi note beside a live session. Each
 field retains its own cursor, text, selection and undo history.
@@ -95,8 +146,7 @@ and try shrink/restore. [Narrow geometry](widgets/generated/bsp-narrow.png),
 [rejected nonfinite edits](widgets/generated/bsp-error.png), and the
 [recorded interaction](../demos/catalog/bsp.gif) use the same host.
 [Recording inputs](widgets/generated/BSP-CAPTURES.md) accompany the images.
-This delivers package F's geometry prerequisite; dashboard composition and
-Gilamonster cockpit adoption remain planned.
+The crate provides the geometry. The host supplies pane content and handles divider input.
 
 The [modal height policy](layout.md#modal-height) decides how tall a modal
 asks to be under grow, shrink, zoom and drag, stepping from the height the
@@ -151,7 +201,7 @@ Launch `just catalog --item checklist --width 88 --animate`. Space pauses,
 actual builder and a host-owned plan; its
 [capture inputs](../demos/captures/checklist.md) make it reproducible.
 
-## Featured: heat graphs and meters
+## Featured heat graphs and meters
 
 Compact, colored charts built around the `░▒█` glyphs.
 
@@ -211,9 +261,9 @@ See the [machine-card extraction design](PLAN.md#machine-cards-describe-capabili
 
 ## More widgets
 
-The [complete implementation sources](../widget-sources/README.md) are included
-here. Butterfly and gauge already have reusable library APIs; the remaining
-rows have source available and are being adapted into the library.
+The [implementation sources](../widget-sources/README.md) include examples
+from full applications. Use the crate APIs linked below for the butterfly,
+gauge and scrollbar. The remaining rows link to example source code.
 
 | Widget | Use it for | Source |
 |---|---|---|
@@ -224,7 +274,7 @@ rows have source available and are being adapted into the library.
 | Animated character | Give a harness an expressive ASCII companion with activity states and reaction text | [`character::draw`](../widget-sources/character.rs) |
 | Resource table | Scroll through measured entities with sorting, filters, and formatted columns | [Process and pod tables](../widget-sources/machine_tab.rs) |
 | Adaptive metrics list | Fit multiple entities using expanded graphs or compact meter rows | [`summary_layout`](../widget-sources/metrics.rs) |
-| Scrollbar | Show a list position in one column | [`draw_scrollbar`](../widget-sources/metrics.rs) |
+| Scrollbar | Paint a vertical or horizontal track and route clicks and drags through the same geometry | [`interface::scrollbar::Scrollbar`](CATALOG.md#dialogs-and-scrollbars) |
 
 ## Controls from Newt
 
@@ -244,18 +294,25 @@ The [extraction plan](PLAN.md#package-a--move-settings_panel-across-first-blocks
 starts with settings. The included [settings-list implementation](../widget-sources/settings.rs)
 also has text fields, checkboxes, option cycling, and scrolling.
 
+## Optional workspace packages
+
+The [Markdown adapter](../newtui-markdown/README.md) renders runbooks.
+The separate [Mermaid package](mermaid.md) handles diagrams and reports
+overflow. It requires Rust 1.95. The [Python bindings](../examples/python/README.md)
+are built from this checkout. See the [testing model](testing-model.md)
+for how to exercise a control without opening a terminal.
+
 ## Planned workspace widgets
 
 | Widget | Use it for | Plan |
 |---|---|---|
 | Split panes | Proportional cockpit layouts with host-driven divider resizing | [F](PLAN.md#package-f--the-dashboard-layer-needs-b) |
-| Mermaid diagram | Render diagrams beside terminal work, with overflow reporting | [I](PLAN.md#package-i--the-mermaid-widget-needs-b) |
 | Linked diff review | Compose the linked navigation component with file/hunk addressing and diff actions | [J](PLAN.md#package-j--the-linked-two-pane-needs-f) |
 | Tree | Browse files, outlines, or nested data without losing the cursor | [K](PLAN.md#package-k--the-tree-needs-a) |
 | Changeset review | Select files and hunks; request stage, unstage, discard, or commit | [M](PLAN.md#package-m--the-changeset-review-surface-needs-j-k) |
 
-Split-pane geometry has a donor in `gilamonster-agent`; its extraction includes
-a switch to proportional sizing.
+[Proportional geometry](#panel-geometry) is available today. The planned
+workspace adds application-level pane controls.
 
 ## As widgets land
 
