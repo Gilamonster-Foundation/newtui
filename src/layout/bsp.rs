@@ -37,7 +37,7 @@ pub struct Rect {
 }
 
 impl Rect {
-    pub(super) fn normalized(self) -> Self {
+    pub(crate) fn normalized(self) -> Self {
         Self {
             width: self.width.min(u16::MAX - self.x),
             height: self.height.min(u16::MAX - self.y),
