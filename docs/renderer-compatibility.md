@@ -11,12 +11,14 @@ Ratatui 0.29 types are distinct, even when their names match.
 
 ```toml
 [dependencies]
-newtui = { version = "0.1", features = ["ratatui"] }
+newtui = { version = "0.2", features = ["ratatui"] }
 ratatui = "0.30.2"
 ```
 
-Until newtui is published, use an immutable Git revision as described in the
-[adoption plan](PLAN.md#current-delivery-and-newt-adoption).
+Select the [0.2 release line](https://crates.io/crates/newtui) for
+[declarative interfaces](interface.md). A `"0.1"` requirement stays on
+the earlier line. Typed Rust layouts work with the default features.
+Add `layout-documents` for YAML and JSON or `editor` for editable fields.
 
 ## Host migration
 
@@ -32,10 +34,10 @@ lines, frames and cell buffers keep their familiar interfaces. See the
 [upstream migration guide](https://ratatui.rs/highlights/v030/) and
 [backend version policy](https://ratatui.rs/concepts/backends/).
 
-Hosts using `tui-textarea` 0.7 can adopt the maintained
-[ratatui-textarea 0.8](https://github.com/ratatui/ratatui-textarea/releases/tag/ratatui-textarea-v0.8.0)
-with a Cargo package alias to preserve their `tui_textarea` imports. That
-dependency belongs to the host; newtui does not depend on a text editor.
+The optional `editor` feature uses `ratatui-core` and `ratatui-textarea`.
+An [embedded editor](interface.md#embed-one-editor-per-field) draws in a
+child rectangle. The host owns the terminal and chooses which instance
+receives each key, click or paste.
 
 ## Verification
 
