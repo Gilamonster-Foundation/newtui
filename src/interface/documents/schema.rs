@@ -48,6 +48,8 @@ struct Description {
     #[serde(default, deserialize_with = "present")]
     visible: Option<String>,
     #[serde(default, deserialize_with = "present")]
+    dialog: Option<Box<crate::interface::dialog::Spec>>,
+    #[serde(default, deserialize_with = "present")]
     source: Option<String>,
     #[serde(default, deserialize_with = "present")]
     children: Option<Vec<Description>>,
@@ -138,6 +140,7 @@ impl Description {
             role: self.role,
             label: self.label,
             visible: self.visible,
+            dialog: self.dialog,
         })
     }
 }
