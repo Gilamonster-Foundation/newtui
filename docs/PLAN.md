@@ -1,11 +1,3 @@
-<!--
-The plan lives HERE, with the code, rather than on the board — the board is a
-pointer system, and a plan that is versioned alongside what it plans stays true
-by being edited in the same PR as the thing it describes.
-
-Board cards that hand these packages out live in `knowledge/board/newtui/` and
-point back at this file.
--->
 # newtui — the plan, and how to split it
 
 `newtui` is a public repo at `Gilamonster-Foundation/newtui`. This plan travels
@@ -13,11 +5,12 @@ with the code; a package's historical proposal below is not its current status.
 
 ## Current delivery and Newt adoption
 
-The library has shipped Package A's settings component, Package B's six chart
-builders and optional rendering adapter, Package D's seven animated demos, and
-Package E's Python face. The [catalogue](CATALOG.md) names their actual APIs.
-Newt's adoption of the extracted settings state and the other host-side
-acceptance requirements remain separate work.
+The [published Rust crate](https://crates.io/crates/newtui) includes
+[declarative screens](interface.md), dialogs, editors, selection controls,
+charts and pane geometry. See the [widget gallery](WIDGETS.md) for
+recordings and the [catalogue](CATALOG.md) for working API examples.
+The [Python bindings](../examples/python/README.md) build from source.
+Adoption by other applications remains separate work.
 
 The live catalog is a non-default workspace host: `just catalog`. It renders
 the same fixtures as the named demos, supports selecting and interacting with
@@ -54,13 +47,11 @@ per-edit snapshots distinct from cumulative workspace comparisons. Stage and
 unstage act on Git's index through the host; a working-tree patch applier is
 not a staging API. Discard remains a separate, explicitly confirmed intent.
 
-Use registry releases when available. Until newtui is published, an immutable
-git revision is an independently buildable consumption seam; do not commit
-a dependency on a developer's sibling worktree or a moving branch.
+Use `newtui = "0.2"` for the declarative API. For work ahead of a release,
+pin an immutable Git revision so other developers can reproduce the build.
 
-The suite's direction, components an agentic TUI can embed and an agent can read
-and drive, with Rust and PyO3 crates published to crates.io and PyPI, is recorded
-in [agent-friendly components](AGENT_FRIENDLY.md).
+[Agent-friendly components](AGENT_FRIENDLY.md) describes the goals for
+machine-readable state and Python distribution.
 
 ## What it is
 
