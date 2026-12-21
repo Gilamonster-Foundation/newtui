@@ -18,9 +18,11 @@
 //! ```
 mod binding;
 mod definition;
+pub mod dialog;
 #[cfg(feature = "layout-documents")]
 pub mod documents;
 pub mod runtime;
+pub mod scrollbar;
 
 pub use binding::{Bindings, Bound, Invalid, Source};
 pub use definition::{Address, Control, Definition, Node, Pin, Policy, Role, Slot};

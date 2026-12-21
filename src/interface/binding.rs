@@ -33,7 +33,13 @@ impl Bindings {
         self.0.insert(name.into(), kind)
     }
 
-    fn check(&self, name: &str, expected: Source, path: &str, field: &str) -> Result<(), Invalid> {
+    pub(super) fn check(
+        &self,
+        name: &str,
+        expected: Source,
+        path: &str,
+        field: &str,
+    ) -> Result<(), Invalid> {
         let problem = match self.0.get(name) {
             Some(kind) if *kind == expected && !name.trim().is_empty() => return Ok(()),
             Some(_) if name.trim().is_empty() => "empty binding name".to_owned(),
@@ -144,6 +150,18 @@ fn validate<'a>(
     }
     if let Some(name) = &node.visible {
         bindings.check(name, Source::Flag, path, "visible")?;
+    }
+    if let Some(spec) = node.dialog.as_deref() {
+        if spec.placement == super::dialog::Placement::Parent
+            && matches!(node.control, Control::Frame(_))
+        {
+            return Err(Invalid::new(
+                path,
+                "dialog.placement",
+                "use a visible leaf or the screen",
+            ));
+        }
+        spec.validate(bindings, path)?;
     }
     let check = |name: &str, expected| bindings.check(name, expected, path, "source");
     match &node.control {

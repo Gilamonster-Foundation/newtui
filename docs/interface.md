@@ -225,6 +225,97 @@ map cells back to source text and call `set_cursor_byte`.
 The [form example](../newtui-catalog/src/live/render/fields.rs) shows how
 to place three independently styled editors inside one container.
 
+## Open a dialog
+
+Try the [Newt Agent example](../newtui-catalog/examples/dialog/main.rs)
+with `cargo run --locked -p newtui-catalog --example dialog`. It simulates
+a review and prints the returned value. The host never writes the sample file.
+
+1. Use `Node::with_dialog` or the optional `dialog` field in
+   [dialog.yaml](../demos/layouts/dialog.yaml). Each block names a
+   `Source::Host` binding. Keep its text in the application. Each response
+   has a display label and a distinct value. The `on_close` symbol describes
+   dismissal, including Escape when bound.
+2. Call `Dialog::open(&mut runtime, address, resolve)`. Resolve each symbol
+   to `Some(T)` for your own result type. An unknown symbol fails before
+   focus changes. Use `Address::node("activity").occurrence("review")`
+   for an interactive child of the accordion.
+3. Call `project` before the first draw and after handling an event. Measure
+   each block at its granted width, returning the widest line and the number
+   of visual rows. Use the same wrapping rules when drawing. The example
+   uses the established Markdown renderer and displays preformatted text
+   literally, preserving indentation and markup characters.
+4. Route input through the open dialog. Pass your own map to `key`, pass
+   both maps to `key_with`, or send logical commands. `Command::bindings()`
+   offers starting values. Modal dialogs consume outside events. A
+   non-modal dialog can release focus to the underlying runtime. Apply only
+   the `Step::Background` intent that it returns.
+5. On `Step::Completed(value)` or `Step::Closed(value)`, drop the session and
+   decide how to handle the value. A session returns at most one result.
+
+`placement: screen` uses the viewport. `placement: parent` uses a leaf or the
+visible rows of an addressed child. Positive cell sizes and percentages
+from 1 to 100 clamp to the available rectangle. Choose `alignment: center`
+or `alignment: top_left` for the initial position.
+
+Set `draggable: true` to let the user move the window by its title. Omitting
+it keeps the title fixed. The `resizable` option controls the corner
+separately. A centered window grows around its center until moved. After
+a move it resizes from its new top left. The dialog stays inside its screen
+or parent, and remembers the chosen offset relative to that parent while the
+terminal shrinks. Use `reset_position()` to restore the original alignment
+without changing the size, selection or scroll offsets. Pointer positions
+are live session state and stay out of exported layouts.
+
+Each block gets a row where possible, then
+extra rows in declaration order up to `max_rows`. `max_columns` defaults to
+the inner width. Clipped blocks retain their scroll positions. In a narrow
+view, the response strip pages around the selection. An invisible response
+cannot be confirmed. If the bound child disappears or its source changes,
+the prompt can still be dismissed.
+
+### Choose the scrollbar and pointer behavior
+
+Call `dialog.set_scrollbars(styles)` before projection. In
+`newtui::interface::scrollbar::Scrollbars`, set `vertical` and `horizontal`
+independently to `Some(Symbols { arrows, track, thumb })`. Both default to
+`None`. Use [one-cell glyphs](CATALOG.md#dialogs-and-scrollbars). The first
+arrow steps toward the start, the second toward the end. Set `arrows` to
+`None` for an uninterrupted track. Bars shorter than four cells omit arrows.
+
+The vertical bar occupies the right border. The horizontal bar sits directly
+under each unwrapped block with hidden columns. It uses one extra row when
+available beyond `max_rows`. In a short dialog it shares the block's row
+budget, always leaving at least one line of text. A fitting block needs no
+bar. Reproject after changing the theme or size.
+
+For each block, iterate `projection.scrollbars(i)`. Paint the cells of
+`bar.area()` using `bar.hit(x, y)` and `bar.symbols.glyph(part)`. Use
+`projection.scrollbar(i, Axis::Horizontal)` to query just the bottom bar.
+The host chooses the colors.
+
+| Host event | Dialog call |
+| --- | --- |
+| Primary button down | `click(x, y)` focuses a block, steps one row or column on an arrow, seeks on the track, grabs the title, thumb or corner, or activates a visible button |
+| Held primary button moves | `drag(x, y)` continues the original gesture, including outside the gutter |
+| Release or lost focus | `release()` ends capture without a second click |
+| Wheel | `wheel(x, y, rows)` scrolls the pointed block. Over its bottom bar, the same wheel pans horizontally. Forward the event elsewhere only when it returns `false` |
+| Horizontal or diagonal scroll | `scroll_at(x, y, rows, columns)` applies both deltas. Wrapping keeps a block at column zero |
+| Viewport changes | `resize(area)` cancels a drag. Measure again before the next press |
+
+In the example, F2 changes placement, F3 toggles modality, F4 toggles
+literal wrapping, F5 reopens and F6 moves between the draft and a non-modal
+dialog. F7 switches both bars in place and F8 restores the starting
+alignment. Try `--scrollbar '^v<>|#'` for custom up, down, left, right,
+track and thumb characters. With `--scrollbar '^v|#'` the horizontal arrows
+default to ◀ and ▶. Use `--scrollbar '.@'` to omit all arrows.
+
+When the end of line 09 is clipped, drag the bottom thumb to the right.
+The footer shows the visible columns. Ctrl+H and Ctrl+L also pan, as do a
+horizontal wheel or Shift+wheel if the terminal forwards them. Try
+`--bind pan-left=a --bind pan-right=d` or `--bind accept=y --bind close=q`
+to change the keys.
+
 ## Optional JSON and YAML layouts
 
 Typed Rust hosts need no features. For documents enable `layout-documents`
@@ -247,7 +338,8 @@ Version 1 has two top-level fields, `version` and `root`. Each node has a
 unique `id` and a `kind`. A child needs one `slot` from `header`, `body`,
 `above_input` and `footer`. The root omits it. Optional common fields are
 `label` for literal text, `visible` for a named flag and `role` for
-`normal` (default), `status`, `human`, `input` or `muted`.
+`normal` (default), `status`, `human`, `input` or `muted`. An optional
+[`dialog`](#open-a-dialog) attaches a prompt to this node.
 
 | Kind | Required data | Optional fields and defaults |
 | --- | --- | --- |

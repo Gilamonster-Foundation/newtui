@@ -58,6 +58,22 @@ struct Mutation {
 /// several, when there is more than one way to break the thing it holds.
 const MUTATIONS: &[Mutation] = &[
     Mutation {
+        defect: "the title drag ignores the offset at the original press",
+        file: "src/interface/dialog/session/pointer.rs",
+        from: "let position = press.moved(x, y);",
+        to: "let position = press.origin();",
+        expect_red: "title_drag_keeps_the_grab_point_and_stays_in_its_owner",
+        cargo_args: &["--test", "dialog"],
+    },
+    Mutation {
+        defect: "the scrollbar thumb is painted but ignores pointer drags",
+        file: "src/interface/dialog/session/pointer.rs",
+        from: "Some(Drag::Thumb { index, bar }) => self.seek(index, bar.axis, bar.drag_to(x, y)),",
+        to: "Some(Drag::Thumb { .. }) => {},",
+        expect_red: "scrollbar_arrows_track_thumb_and_wheel_share_the_painted_coordinates",
+        cargo_args: &["--test", "dialog"],
+    },
+    Mutation {
         defect: "completing a live job steals keyboard focus from the failure",
         file: "src/components/accordion/mod.rs",
         from: "if initial && !self.items.is_empty() {",
@@ -1126,6 +1142,7 @@ fn rust_sources(root: &Path) -> Vec<PathBuf> {
         "newtui-py/src",
         "newtui-py/tests",
         "newtui-catalog/src",
+        "newtui-catalog/examples",
         "newtui-catalog/tests",
         "newtui-corpus/src",
         "newtui-corpus/tests",
@@ -1321,6 +1338,7 @@ fn copy_crate(root: &Path, dest: &Path) {
         "Cargo.lock",
         "README.md",
         "docs/CATALOG.md",
+        "demos/layouts/dialog.yaml",
         "demos/layouts/session.json",
         "demos/layouts/session.yaml",
         "demos/layouts/session-scroll.yaml",

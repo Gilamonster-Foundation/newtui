@@ -1,0 +1,29 @@
+version: 1
+root:
+  id: session
+  kind: frame
+  children:
+    - {id: banner, slot: header, kind: status, source: status}
+    - id: activity
+      kind: accordion
+      slot: body
+      source: work
+      window_percent: 100
+      dialog:
+        title: Review change
+        placement: screen
+        modal: true
+        alignment: center
+        draggable: true
+        resizable: true
+        width: {unit: percent, value: 86}
+        height: {unit: cells, value: 19}
+        blocks:
+          - {source: prompt, format: markdown, wrap: true, scroll: true, max_rows: 5}
+          - {source: preview, format: preformatted, wrap: false, scroll: true, max_rows: 12, max_columns: 94}
+        responses:
+          - {label: Revise, value: revise}
+          - {label: Skip, value: skip}
+          - {label: Apply, value: apply}
+        on_close: dismissed
+    - {id: input, slot: footer, kind: input, source: draft, max_rows: 2}

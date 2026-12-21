@@ -1,6 +1,6 @@
 //! A host supplies measurements, flags and occurrence metadata. The runtime
 //! owns focus and the interaction state of each compatible instance.
-//! Route interrupts and modal prompts in the host before forwarding input.
+//! Hosts route interrupts first. An open `super::dialog::Dialog` owns dispatch.
 //! Apply the single returned intent once. There is no pending event queue.
 
 mod arrange;
@@ -104,6 +104,12 @@ impl Runtime {
         app
     }
 
+    /// Full viewport in absolute terminal coordinates.
+    #[must_use]
+    pub fn viewport(&self) -> Rect {
+        self.area.normalized()
+    }
+
     /// Inspect the bound description.
     #[must_use]
     pub fn layout(&self) -> &Bound {
@@ -195,6 +201,10 @@ impl Runtime {
         self.metrics = inputs.metrics.clone();
         self.resize(area);
         Ok(())
+    }
+
+    pub(super) fn child_source(&self, address: &Address) -> Option<&str> {
+        child(&self.lists, address).map(|(source, _)| source)
     }
 
     /// Record the host's cursor in an interactive detail. A different table

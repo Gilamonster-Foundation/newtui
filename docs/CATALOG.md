@@ -23,6 +23,41 @@ See the [embedding guide](interface.md#embed-one-editor-per-field),
 [form renderer](../newtui-catalog/src/live/render/fields.rs) and
 [editor contracts](../tests/editor.rs).
 
+## Dialogs and scrollbars
+
+Attach a `dialog` to a node in a [layout document](../demos/layouts/dialog.yaml)
+or call `Node::with_dialog`. The [Newt Agent example](../newtui-catalog/examples/dialog/main.rs)
+shows the same prompt as a screen overlay and inside an accordion. Run
+`cargo run --locked -p newtui-catalog --example dialog`. Drag the title to
+move the prompt, the corner to resize, or the thumb to scroll. Click the
+track to seek or an arrow to move one row or column. Drag the bottom
+thumb to read long lines, or pan with Ctrl+H and Ctrl+L. F4 toggles
+wrapping. F7 changes both bars and F8 recenters the dialog. Hosts enable
+title dragging with `draggable: true`.
+
+The [host guide](interface.md#open-a-dialog) covers focus, clipping and
+typed results. A host can also use the scrollbar geometry on its own.
+The same projection answers both paint and pointer queries.
+
+```rust
+use newtui::interface::scrollbar::{Axis, Part, Scrollbar, Symbols};
+use newtui::layout::Rect;
+
+let theme = Symbols { arrows: Some(('▲', '▼')), track: '▒', thumb: '▓' };
+let gutter = Rect { x: 72, y: 3, width: 1, height: 12 };
+let bar = Scrollbar::new(Axis::Vertical, gutter, 0, 6, theme).unwrap();
+assert_eq!(bar.hit(72, 3), Some(Part::Backward));
+assert_eq!(theme.glyph(bar.hit(72, 4).unwrap()), '▓');
+assert_eq!(bar.seek(72, 13), 6);
+assert!(Scrollbar::new(Axis::Vertical, gutter, 0, 0, theme).is_none());
+
+let bottom = Rect { x: 2, y: 15, width: 70, height: 1 };
+let horizontal = Symbols { arrows: Some(('◀', '▶')), ..theme };
+let bar = Scrollbar::new(Axis::Horizontal, bottom, 0, 4, horizontal).unwrap();
+assert_eq!(bar.hit(3, 15), Some(Part::Thumb));
+assert_eq!(bar.drag_to(70, 16), 4);
+```
+
 ## Diff data and text
 
 `newtui::diff` is a data model and interchange surface, available without
