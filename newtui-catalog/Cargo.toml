@@ -16,3 +16,9 @@ ratatui = "0.30.2"
 content-addressable = "0.1.2"
 unicode-segmentation = "1"
 unicode-width = "0.2.2"
+
+# Include the example's pointer and rendering tests in the catalog suite.
+[[example]]
+name = "dialog"
+path = "examples/dialog/main.rs"
+test = true
