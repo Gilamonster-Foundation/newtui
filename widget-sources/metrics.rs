@@ -47,11 +47,11 @@ pub fn draw(frame: &mut Frame, app: &App, area: Rect) {
     }
 }
 
-/// gnuc cell — 4 quadrants with local data: CPU cores, MEM+NET, Storage, GPU.
-fn draw_gnuc_cell(frame: &mut Frame, app: &App, m: &MachineMetrics, area: Rect) {
+/// Local machine card with CPU, memory and network, storage and GPU data.
+fn draw_local_cell(frame: &mut Frame, app: &App, m: &MachineMetrics, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(" gnuc ")
+        .title(format!(" {} ", m.name))
         .border_style(Style::default().fg(machine_health_color(m)));
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -275,7 +275,7 @@ pub fn draw_heat_meter(frame: &mut Frame, label: &str, percent: f64, right_label
     frame.render_widget(Paragraph::new(line), area);
 }
 
-/// Remote machine cell — same 4-quadrant layout as gnuc, but no GPU.
+/// Remote machine cell — same 4-quadrant layout as the local card, without a GPU.
 /// Data comes from Prometheus (via MachineMetrics).
 fn draw_machine_cell(frame: &mut Frame, m: &MachineMetrics, net_max_kbps: u64, area: Rect) {
     let block = Block::default()
@@ -285,7 +285,7 @@ fn draw_machine_cell(frame: &mut Frame, m: &MachineMetrics, net_max_kbps: u64, a
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    // 2x2 quadrants (same as gnuc, minus GPU)
+    // 2x2 quadrants (same as the local card, minus GPU)
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
