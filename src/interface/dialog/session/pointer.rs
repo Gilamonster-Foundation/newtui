@@ -97,7 +97,14 @@ impl<T> Dialog<'_, T> {
             }
             Some(Hit::TitleBar) => self.drag = Some(Drag::Title(anchor)),
             Some(Hit::Resize) => self.drag = Some(Drag::Corner(anchor)),
-            Some(Hit::Surface) => {}
+            Some(Hit::Surface) => {
+                if let Some(index) = view.response_page().and_then(|page| page.target(x, y)) {
+                    self.selected = index;
+                    if let Some(p) = &mut self.view {
+                        p.select(index);
+                    }
+                }
+            }
         }
         self.focused = true;
         Step::Handled
