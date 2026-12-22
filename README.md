@@ -19,7 +19,7 @@ the file untouched. [See the layout](demos/layouts/dialog.yaml).
 ## Declare a screen
 
 ```sh
-cargo add newtui@0.2.0
+cargo add newtui@0.2.1
 ```
 
 Keep a prompt visible while the history above it scrolls. Each control
