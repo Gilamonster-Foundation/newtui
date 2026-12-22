@@ -1,5 +1,5 @@
 //! Geometry shared by painting and hit testing.
-use super::{Alignment, Block, Spec};
+use super::{responses::Responses, Alignment, Block, ResponseLayout, Spec};
 use crate::{
     interface::scrollbar::{Axis, Part, Scrollbar, Scrollbars},
     layout::Rect,
@@ -59,6 +59,7 @@ pub struct Projection {
     /// Source order, even when some blocks have no room.
     pub blocks: Vec<Window>,
     styles: Scrollbars,
+    pub(super) responses: Responses,
     /// Visible page of responses containing the selection.
     pub buttons: Vec<Button>,
     /// Draggable portion of the title row. Excludes the dismiss button.
@@ -134,31 +135,6 @@ impl Projection {
         }
         Some(Hit::Surface)
     }
-
-    pub(super) fn select(&mut self, selected: usize, count: usize) {
-        self.buttons.clear();
-        if self.area.width < 8 || self.area.height < 4 || count == 0 {
-            return;
-        }
-        let width = self.area.width - 2;
-        let slots = usize::from((width / 12).max(1)).min(count);
-        let first = (selected / slots) * slots;
-        let shown = slots.min(count - first);
-        let mut x = self.area.x + 1;
-        for i in 0..shown {
-            let columns = (self.area.x + self.area.width - 1 - x) / small(shown - i);
-            self.buttons.push(Button {
-                index: first + i,
-                area: Rect {
-                    x,
-                    y: self.area.y + self.area.height - 2,
-                    width: columns,
-                    height: 1,
-                },
-            });
-            x += columns;
-        }
-    }
 }
 
 fn small(n: usize) -> u16 {
@@ -189,7 +165,13 @@ impl Spec {
         }
     }
 
-    fn frame(&self, bounds: Rect, area: Rect, styles: Scrollbars) -> Projection {
+    pub(super) fn frame(
+        &self,
+        bounds: Rect,
+        area: Rect,
+        styles: Scrollbars,
+        layout: Option<ResponseLayout>,
+    ) -> Projection {
         let right = area.x + area.width;
         let bottom = area.y + area.height;
         let close = (area.width >= 3 && area.height > 0).then(|| Rect {
@@ -218,26 +200,25 @@ impl Spec {
             grip,
             blocks: Vec::new(),
             styles,
+            responses: Responses::arrange(layout, area, self.responses.len()),
             buttons: Vec::new(),
         }
     }
 
     pub(super) fn project(
         &self,
-        bounds: Rect,
-        area: Rect,
-        styles: Scrollbars,
+        mut p: Projection,
         active: usize,
         offsets: &mut [(usize, usize)],
         mut measure: impl FnMut(&Block, u16) -> (usize, usize),
     ) -> Projection {
-        let mut p = self.frame(bounds, area, styles);
+        let area = p.area;
+        let styles = p.styles;
         let inside = area.width.saturating_sub(2);
         let rows = if inside == 0 {
             0
         } else {
-            area.height
-                .saturating_sub(2 + u16::from(!self.responses.is_empty()))
+            area.height.saturating_sub(2 + p.response_rows())
         };
         let sizes: Vec<_> = self
             .blocks
