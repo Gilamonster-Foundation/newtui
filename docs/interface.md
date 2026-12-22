@@ -274,6 +274,26 @@ view, the response strip pages around the selection. An invisible response
 cannot be confirmed. If the bound child disappears or its source changes,
 the prompt can still be dismissed.
 
+### Lay out dialog buttons
+
+The default is a single horizontal row. Call `set_response_layout` on the
+open dialog to opt into page controls and choose a layout. Use
+`ResponseLayout::Horizontal` for a row, `ResponseLayout::Vertical` for a
+column, or `ResponseLayout::Auto { min_width }` to switch on resize.
+Set `min_width` to the widest label in terminal cells including the cursor
+and padding. Automatic layout uses a column if any slot would be narrower
+than that width or 12 cells. A column takes at most half the interior,
+with at least one row for buttons when they fit.
+
+Project again after a change. Paint each visible `projection.buttons`
+entry once at `button.area`, using `button.index` to find the response.
+Use `response_axis()` for alignment and `response_rows()` for the reserved
+height. When `response_page()` returns a page, draw arrows on its
+`previous` and `next` targets where present. `Dialog::click` on either
+target reveals the adjacent page. `Command::Next` and `Command::Previous`
+also move through hidden choices. Only accepting or clicking a response
+returns its value. Resizing preserves the selection.
+
 ### Choose the scrollbar and pointer behavior
 
 Call `dialog.set_scrollbars(styles)` before projection. In
