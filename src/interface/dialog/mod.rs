@@ -1,10 +1,12 @@
 //! A prompt is an attachment to a node. Its text stays with the host.
 //! Resolve symbolic replies at open time. No option has built-in semantics.
 mod projection;
+mod responses;
 mod session;
 use super::{Bindings, Invalid, Source};
 use crate::Fingerprint;
 pub use projection::{Button, Hit, Projection, Window};
+pub use responses::{ResponseLayout, ResponsePage};
 pub use session::{Command, Dialog, Step};
 use std::collections::BTreeSet;
 
