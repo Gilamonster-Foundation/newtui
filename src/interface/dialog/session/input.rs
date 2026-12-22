@@ -109,7 +109,7 @@ impl<T> Dialog<'_, T> {
                         self.selected.checked_sub(1).unwrap_or(n - 1)
                     };
                     if let Some(p) = self.view.as_mut() {
-                        p.select(self.selected, n);
+                        p.select(self.selected);
                     }
                 }
             }
