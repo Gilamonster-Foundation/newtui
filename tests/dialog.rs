@@ -1,4 +1,6 @@
 //! #83. The same target must own both keyboard and pointer dispatch.
+#[path = "dialog/responses.rs"]
+mod responses;
 use newtui::{
     components::accordion::Item,
     interface::{

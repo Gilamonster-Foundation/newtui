@@ -1,4 +1,4 @@
-use super::{Block, Placement, Projection, Spec};
+use super::{Block, Placement, Projection, ResponseLayout, Spec};
 use crate::{
     components::{accordion::DuplicateId, fold_list::FoldRow},
     interface::{
@@ -48,6 +48,7 @@ pub struct Dialog<'a, T> {
     offsets: Vec<(usize, usize)>,
     view: Option<Projection>,
     styles: Scrollbars,
+    response_layout: Option<ResponseLayout>,
     drag: Option<pointer::Drag>,
 }
 
@@ -109,6 +110,7 @@ impl<'a, T> Dialog<'a, T> {
             offsets,
             view: None,
             styles: Scrollbars::default(),
+            response_layout: None,
             drag: None,
         })
     }
@@ -193,20 +195,29 @@ impl<'a, T> Dialog<'a, T> {
         self.view = None;
     }
 
+    /// Choose a row, a column or automatic sizing and opt into page
+    /// controls. Paint them with [`Projection::response_page`]. Reproject before
+    /// painting or accepting pointer input. Selection and typed values stay put.
+    pub fn set_response_layout(&mut self, layout: ResponseLayout) {
+        if self.response_layout != Some(layout) {
+            self.release();
+            self.response_layout = Some(layout);
+            self.view = None;
+        }
+    }
+
     /// Measure each block at the actual granted width. Return its maximum
     /// line width and visual row count, using the host's drawing rules.
     pub fn project(&mut self, measure: impl FnMut(&Block, u16) -> (usize, usize)) -> &Projection {
         let bounds = self.bounds();
         let area = self.spec.surface(bounds, self.requested, self.position);
-        let mut plan = self.spec.project(
-            bounds,
-            area,
-            self.styles,
-            self.active,
-            &mut self.offsets,
-            measure,
-        );
-        plan.select(self.selected, self.spec.responses.len());
+        let frame = self
+            .spec
+            .frame(bounds, area, self.styles, self.response_layout);
+        let mut plan = self
+            .spec
+            .project(frame, self.active, &mut self.offsets, measure);
+        plan.select(self.selected);
         self.view.insert(plan)
     }
 

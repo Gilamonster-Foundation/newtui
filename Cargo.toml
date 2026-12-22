@@ -9,7 +9,7 @@ default-members = ["."]
 
 [package]
 name = "newtui"
-version = "0.2.0"
+version = "0.2.1"
 # The 0.2 line keeps the Rust 1.88 floor. CI builds all features with
 # that compiler. Downstream applications can resolve a fresh lockfile.
 edition = "2021"
