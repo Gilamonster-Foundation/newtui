@@ -39,6 +39,11 @@ pub fn export<C: Component>(
         .iter()
         .enumerate()
         .map(|(index, p)| {
+            let unviolated = if p.applicable == 0 {
+                Outcome::NotApplicable
+            } else {
+                Outcome::Held
+            };
             let outcome = events
                 .iter()
                 .flat_map(|event| &event.checks)
@@ -46,16 +51,7 @@ pub fn export<C: Component>(
                     check.property == index as u64
                         && matches!(check.outcome, Outcome::Violated { .. })
                 })
-                .map_or_else(
-                    || {
-                        if p.applicable == 0 {
-                            Outcome::NotApplicable
-                        } else {
-                            Outcome::Held
-                        }
-                    },
-                    |check| check.outcome.clone(),
-                );
+                .map_or(unviolated, |check| check.outcome.clone());
             PropertyResult {
                 name: p.name.clone(),
                 observations: p.observations as u64,
