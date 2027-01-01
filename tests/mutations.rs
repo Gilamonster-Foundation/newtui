@@ -322,6 +322,22 @@ const MUTATIONS: &[Mutation] = &[
         cargo_args: &["--test", "butterfly_history"],
     },
     Mutation {
+        defect: "a machine reading that is missing is shown as a measured zero",
+        file: "src/widget/machine_card.rs",
+        from: "value.filter(|value| value.is_finite())",
+        to: "Some(value.filter(|value| value.is_finite()).unwrap_or(0.0))",
+        expect_red: "machine_card_shows_a_missing_reading_differently_from_zero",
+        cargo_args: &["--test", "machine_card"],
+    },
+    Mutation {
+        defect: "memory shared by the CPU and GPU is charted a second time as GPU memory",
+        file: "src/widget/machine_card.rs",
+        from: "        sections.push((busy_title(\"GPU\", gpu.busy), busy_graph(gpu.busy)));",
+        to: "        sections.push((busy_title(\"GPU\", gpu.busy), busy_graph(gpu.busy))); sections.push((memory_title(card), pool_graph(card.memory)));",
+        expect_red: "machine_card_charts_a_shared_pool_exactly_once",
+        cargo_args: &["--test", "machine_card"],
+    },
+    Mutation {
         defect: "diff cells retain their text but lose every source location",
         file: "src/widget/diff.rs",
         from: "sources.extend(rendered.sources);",

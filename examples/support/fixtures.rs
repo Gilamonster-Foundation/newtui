@@ -39,8 +39,9 @@ pub use stream::{DemoStream, TickClock};
 use newtui::components::settings_panel::{Backend, Choice, Model, Setting, SettingsSeed};
 use newtui::diff::{from_unified, ChangeSet, DiffLine};
 use newtui::{
-    bar, butterfly, checklist, core_grid, gauge, heat_meter, sparkline, ChecklistStep, ContextRun,
-    CoreSeries, DiffData, DiffGeometry, Key, SparkDirection, StepState, WidgetOutput,
+    bar, butterfly, checklist, core_grid, gauge, heat_meter, machine_card, sparkline, BusySeries,
+    ChecklistStep, ContextRun, CoreSeries, DiffData, DiffGeometry, GpuMemory, Key, MachineCard,
+    MachineGpu, MemoryPool, NetworkSeries, ProcessRow, SparkDirection, StepState, WidgetOutput,
 };
 
 /// One shipped piece in the live catalog.
@@ -63,6 +64,7 @@ pub enum Kind {
     Gauge,
     Bar,
     CoreGrid,
+    MachineCard,
     Checklist,
     Diff,
     Bsp,
@@ -135,6 +137,13 @@ pub const ENTRIES: &[Entry] = &[
         description: "Independent histories, held in a stable row order.",
         data: "Named series with current values, histories and maxima.",
         kind: Kind::CoreGrid,
+    },
+    Entry {
+        id: "machine_card",
+        name: "Machine card",
+        description: "One computer at a glance: CPU, memory, GPU, network and processes.",
+        data: "Host-collected readings and histories. Anything not measured stays marked as such.",
+        kind: Kind::MachineCard,
     },
     Entry {
         id: "checklist",
@@ -298,6 +307,11 @@ impl Scenario {
             (Self::Empty, Kind::Checklist) => "No steps supplied; the header still counts them.",
             (Self::Error, Kind::Checklist) => "A failed step keeps its place and shows why it stopped.",
             (_, Kind::Checklist) => "✓ done, → in hand, ✗ failed. A short view keeps the header and the step in hand.",
+            (Self::Empty, Kind::MachineCard) => "Nothing was measured. Missing readings say n/a; they never show zero.",
+            (Self::Error, Kind::MachineCard) => "Readings that are not numbers count as missing.",
+            (Self::Long, Kind::MachineCard) => "CPU and GPU share one memory pool, so it appears once.",
+            (Self::Narrow, Kind::MachineCard) => "Below 60 columns or 12 rows, each reading takes one row.",
+            (Self::Normal, Kind::MachineCard) => "This GPU has its own memory, charted beside system memory.",
             (Self::Empty, Kind::Diff) => "An empty change set. No invented source lines.",
             (Self::Error, Kind::Diff) => "A binary-only change has no textual hunks to display.",
             (Self::Long, Kind::Diff) => {
@@ -359,6 +373,7 @@ impl Kind {
             Self::HeatMeter => "disk temperature",
             Self::Gauge => "daily budget",
             Self::CoreGrid => "cpu cores",
+            Self::MachineCard => "machine",
             Self::Checklist => "plan",
             Self::Diff => "code changes",
             Self::Bsp => "panel layout",
@@ -383,7 +398,8 @@ impl Kind {
             | Self::LinkedPanes
             | Self::FoldList
             | Self::Butterfly
-            | Self::ButterflyHistory => &[88, 44, 12, 1],
+            | Self::ButterflyHistory
+            | Self::MachineCard => &[88, 44, 12, 1],
             Self::Sparkline | Self::CoreGrid => &[72, 36, 12, 1],
             Self::HeatMeter | Self::Bar => &[24, 10, 4],
             Self::Gauge => &[24, 12, 4],
@@ -440,6 +456,7 @@ impl Kind {
             }
             Self::Diff => DiffPreview::default().output(scenario, width, 16),
             Self::Checklist => self.stream_output(scenario, &DemoStream::default(), width, 16),
+            Self::MachineCard => self.stream_output(scenario, &DemoStream::default(), width, 24),
             Self::Bsp => BspPreview::default().output(scenario, width, 16),
             Self::Frame => frame::output(scenario, width, 16),
             Self::Modal => {
@@ -593,6 +610,7 @@ impl Kind {
                 | Self::Gauge
                 | Self::Bar
                 | Self::CoreGrid
+                | Self::MachineCard
                 | Self::Checklist
                 | Self::Bsp
         )
@@ -637,6 +655,7 @@ impl Kind {
                 let steps = plan_fixture(scenario, stream.tick());
                 checklist("plan", &steps, width, height)
             }
+            Self::MachineCard => machine_fixture(scenario, stream, width, height),
             Self::Sparkline => sparkline(tx_history, 100.0, width, height, SparkDirection::Up),
             Self::Butterfly => butterfly(tx, rx, 100.0, "TX", "RX", width, height),
             Self::ButterflyHistory => {
@@ -690,6 +709,7 @@ impl Kind {
                     .fold(0.0_f64, f64::max)
             ),
             Self::Bsp => format!("pane samples {tx:.0}% / {rx:.0}%"),
+            Self::MachineCard => format!("network sent {tx:.0} / received {rx:.0} MB/s"),
             Self::Checklist => {
                 let steps = plan_fixture(scenario, stream.tick());
                 let done = steps.iter().filter(|step| step.state == StepState::Done);
@@ -709,6 +729,100 @@ impl Kind {
             stream.tick()
         )
     }
+}
+
+/// A host's readings for one computer, in percent, GB and MB/s.
+fn machine_fixture(
+    scenario: Scenario,
+    stream: &DemoStream,
+    width: usize,
+    height: usize,
+) -> WidgetOutput {
+    if scenario == Scenario::Empty {
+        return machine_card(
+            &MachineCard {
+                name: "workstation",
+                ..MachineCard::default()
+            },
+            width,
+            height,
+        );
+    }
+    let invalid = scenario == Scenario::Error;
+    let latest = |history: &[f64]| {
+        Some(if invalid {
+            f64::NAN
+        } else {
+            *history.last().unwrap()
+        })
+    };
+    let [sent, received] = stream.histories();
+    let histories = stream.core_histories();
+    let labels: Vec<_> = (0..histories.len())
+        .map(|core| format!("{core:02}"))
+        .collect();
+    let cores: Vec<_> = histories
+        .iter()
+        .zip(&labels)
+        .map(|(history, label)| CoreSeries {
+            label,
+            current: *history.last().unwrap(),
+            history,
+            maximum: 100.0,
+        })
+        .collect();
+    let pool = |history| MemoryPool {
+        used: latest(history),
+        capacity: Some(128.0),
+        history,
+        unit: "GB",
+    };
+    machine_card(
+        &MachineCard {
+            name: "workstation",
+            cpu: BusySeries {
+                current: latest(&histories[0]),
+                history: &histories[0],
+            },
+            cores: if invalid { &[] } else { &cores },
+            memory: pool(&sent),
+            gpu: Some(MachineGpu {
+                busy: BusySeries {
+                    current: latest(&histories[5]),
+                    history: &histories[5],
+                },
+                memory: if scenario == Scenario::Long {
+                    GpuMemory::Shared
+                } else {
+                    GpuMemory::Separate(pool(&received))
+                },
+            }),
+            network: NetworkSeries {
+                sent: latest(&sent),
+                received: latest(&received),
+                sent_history: &sent,
+                received_history: &received,
+                maximum: 100.0,
+                unit: "MB/s",
+            },
+            processes: (!invalid).then_some(&[
+                ProcessRow {
+                    name: "rustc",
+                    value: "212%",
+                },
+                ProcessRow {
+                    name: "model-server",
+                    value: "48%",
+                },
+                ProcessRow {
+                    name: "newt",
+                    value: "3%",
+                },
+            ]),
+        },
+        width,
+        height,
+    )
 }
 
 /// A host's plan: each step and the command that checks it.

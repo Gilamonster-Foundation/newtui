@@ -571,6 +571,7 @@ impl WidgetDemo {
                 WidgetKind::Sparkline => 8,
                 WidgetKind::ButterflyHistory => 24,
                 WidgetKind::CoreGrid => 12,
+                WidgetKind::MachineCard => 24,
                 WidgetKind::Checklist => 16,
                 _ => 1,
             };
@@ -781,6 +782,7 @@ pub(crate) fn assert_recorded_demos_render_content() {
         "gauge",
         "bar",
         "core_grid",
+        "machine_card",
         "checklist",
         "diff",
         "bsp",

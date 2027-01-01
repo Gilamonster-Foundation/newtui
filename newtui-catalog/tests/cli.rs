@@ -29,6 +29,7 @@ fn help_and_registry_are_available_without_a_terminal() {
             "gauge",
             "bar",
             "core_grid",
+            "machine_card",
             "checklist",
             "diff",
             "bsp",
