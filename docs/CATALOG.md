@@ -919,6 +919,43 @@ let grid = newtui::core_grid(&cores, 16, 4);
 assert!(grid.validate(16, 4).is_ok());
 ```
 
+<!-- widget: machine_card -->
+## `machine_card`
+
+<!-- demo: machine_card = machine_card -->
+Demo: [tape](../demos/machine_card.tape) · [GIF](../demos/machine_card.gif) · [animated PNG](../demos/machine_card.png)
+
+One computer's CPU, memory, GPU, network traffic and processes. From 60
+columns by 12 rows it draws graphs in two columns. Below that, each reading
+takes one row.
+
+A missing reading shows `n/a`, and a measured zero shows `0`. Say where the GPU
+keeps its data with `GpuMemory`: a `Separate` pool gets its own chart, and a
+`Shared` one appears once, as the system pool. The card never guesses this from
+the machine's name.
+
+```rust
+use newtui::{BusySeries, GpuMemory, MachineCard, MachineGpu, MemoryPool};
+
+let card = newtui::machine_card(
+    &MachineCard {
+        name: "workstation",
+        cpu: BusySeries { current: Some(45.0), history: &[20.0, 45.0] },
+        memory: MemoryPool {
+            used: Some(24.0),
+            capacity: Some(128.0),
+            history: &[16.0, 24.0],
+            unit: "GB",
+        },
+        gpu: Some(MachineGpu { busy: BusySeries::default(), memory: GpuMemory::Shared }),
+        ..MachineCard::default()
+    },
+    88,
+    24,
+);
+assert!(card.validate(88, 24).is_ok());
+```
+
 <!-- widget: checklist -->
 ## `checklist`
 

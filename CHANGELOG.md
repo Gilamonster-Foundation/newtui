@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+Show one computer's CPU, memory, GPU, network and processes with `machine_card`. It fits a full panel or one row per reading, marks anything that was not measured, and charts memory shared by the CPU and GPU once.
+
 ## [0.2.1] — Dialog buttons that fit
 
 Choose a row, a column or automatic layout with `Dialog::set_response_layout`. Long labels can use the full width of the dialog. When only some responses fit, the projected page controls let users reach the rest without answering.

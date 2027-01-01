@@ -12,6 +12,7 @@ pub use doc_tabs::doc_strip;
 pub use doc_tabs::render_doc_tabs;
 mod gauge;
 mod heat_meter;
+mod machine_card;
 mod output;
 mod ramp;
 mod sparkline;
@@ -30,6 +31,10 @@ pub use diff::{
 };
 pub use gauge::gauge;
 pub use heat_meter::heat_meter;
+pub use machine_card::machine_card;
+pub use machine_card::{
+    BusySeries, GpuMemory, MachineCard, MachineGpu, MemoryPool, NetworkSeries, ProcessRow,
+};
 pub use output::{
     declared_glyph_or_replacement, NoticeVisibility, Run, Tone, WidgetContentState, WidgetLine,
     WidgetNotice, WidgetNoticeKind, WidgetOutput, WidgetOutputError,

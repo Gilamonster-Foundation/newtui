@@ -245,11 +245,14 @@ the active model visible and explains why its dial cannot move.
 A machine card composes those graphs and meters. Its layout should describe
 the hardware, rather than name the computer it was first drawn on.
 
-| Proposed variant | Shows | Extraction status |
+| Variant | Shows | Library source |
 |---|---|---|
-| Machine card | CPU, system memory, storage, and network activity | [Implementation included](../widget-sources/metrics.rs); reusable API next |
-| GPU machine card, separate memory | CPU and GPU activity, with separate system-memory and device-memory charts | [Implementation included](../widget-sources/metrics.rs); generalize its name and inputs |
-| GPU machine card, unified memory | CPU and GPU activity around one shared memory-capacity chart | Planned variant of the GPU card |
+| Machine card | CPU, cores, system memory, network activity and processes | [`machine_card`](../src/widget/machine_card.rs) |
+| GPU machine card, separate memory | The same, with GPU activity and the GPU's own memory | [`GpuMemory::Separate`](../src/widget/machine_card.rs) |
+| GPU machine card, unified memory | CPU and GPU activity around one shared memory pool | [`GpuMemory::Shared`](../src/widget/machine_card.rs) |
+
+Storage is not part of the card yet. The [original implementation](../widget-sources/metrics.rs)
+shows how it looked there.
 
 A **DGX preset** can select the capabilities and memory layout appropriate to
 that machine. It is a preset of the GPU card, not a separate widget family.
