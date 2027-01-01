@@ -1,0 +1,34 @@
+# cargo +nightly fuzz run <diff|corpus|editor>
+[package]
+name = "newtui-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
+newtui = { path = "..", features = ["editor"] }
+newtui-corpus = { path = "../newtui-corpus" }
+
+[[bin]]
+name = "diff"
+path = "fuzz_targets/diff.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "corpus"
+path = "fuzz_targets/corpus.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "editor"
+path = "fuzz_targets/editor.rs"
+test = false
+doc = false
+
+[workspace]
